@@ -9,7 +9,7 @@ if(!PROFILES||!PROFILES.profiles){
 }
 if(!PROFILES.profiles[PROFILES.active])PROFILES.active=Object.keys(PROFILES.profiles)[0];
 let S=PROFILES.profiles[PROFILES.active].state||{};
-S=Object.assign({lang:"zh-Hant",mode:"general",grade:1,mood:"",stars:0,favs:[],done:{},review:[],settings:{},apiKeys:[],gameDone:{},sheetDone:0,planner:{date:"",subjects:[]},cards:{},activity:[],game2Done:{},attempts:{},transitionDone:{},mockDone:0,onboarded:false,oneByOne:false,printLarge:false},S);
+S=Object.assign({lang:"zh-Hant",mode:"general",grade:1,mood:"",stars:0,favs:[],done:{},review:[],settings:{},apiKeys:[],gameDone:{},sheetDone:0,planner:{date:"",subjects:[]},cards:{},activity:[],game2Done:{},attempts:{},transitionDone:{},mockDone:0,onboarded:false,oneByOne:false,printLarge:false,wrongBook:{},projects:{},writingDraft:""},S);
 PROFILES.profiles[PROFILES.active].state=S;
 const save=()=>{PROFILES.profiles[PROFILES.active].state=S;localStorage.setItem("jq_profiles",JSON.stringify(PROFILES));localStorage.setItem("jq_state",JSON.stringify(S));};
 save();
@@ -43,26 +43,69 @@ function applySettings(){
   $$("[data-i18n]").forEach(el=>el.textContent=t(el.dataset.i18n));
   document.body.classList.toggle("print-large",!!S.printLarge);
 }
-// ---- 語音（逐句佇列、防冇聲）----
-let voices=[]; function loadVoices(){ try{voices=speechSynthesis.getVoices()}catch(e){voices=[]} }
+// ---- 語音（v1.5 iOS 修復：分句 queue、手勢解鎖、cancel 後延遲、狀態顯示、出錯大字）----
+let voices=[]; function loadVoices(){ try{voices=speechSynthesis.getVoices()||[]}catch(e){voices=[]} return voices; }
 if("speechSynthesis" in window){ loadVoices(); speechSynthesis.onvoiceschanged=loadVoices; }
-function pickVoice(lang){ loadVoices(); const pref={ "zh-HK":["zh-HK","yue","zh-TW","zh"],"zh-TW":["zh-TW","zh-HK","zh"],"en-US":["en-US","en-GB","en"]}[lang]||[lang];
-  for(const p of pref){ const v=voices.find(v=>v.lang&&v.lang.toLowerCase().startsWith(p.toLowerCase())); if(v)return v; } return null; }
-let speakQueue=[],speaking=false;
-function speak(text,lang){
-  if(!("speechSynthesis" in window)){ toast("呢部裝置唔支援朗讀。"); return; }
-  const sentences=String(text).split(/(?<=[。！？.!?；;])\s*/).filter(Boolean);
-  speakQueue.push(...sentences.map(s=>({s,lang}))); if(!speaking)nextSpeak();
+function pickVoice(lang){ return jqPickVoice(loadVoices(),lang); }
+let speakQueue=[],speaking=false,speakTotal=0,speakDoneCount=0,speakGen=0,speakUnlocked=false;
+function speakStatus(msg,isError){
+  $$(".speak-status").forEach(el=>{el.textContent=msg;el.classList.toggle("speak-error",!!isError);});
+  if(isError)toast(msg);
 }
-function nextSpeak(){
-  const item=speakQueue.shift(); if(!item){speaking=false;return;} speaking=true;
-  const u=new SpeechSynthesisUtterance(item.s); u.lang=item.lang; const v=pickVoice(item.lang); if(v)u.voice=v;
+function unlockSpeech(){
+  if(speakUnlocked||!("speechSynthesis" in window))return;
+  speakUnlocked=true;loadVoices();
+  try{const u=new SpeechSynthesisUtterance(" ");u.volume=0;u.rate=1;speechSynthesis.speak(u);}catch(e){}
+}
+document.addEventListener("pointerdown",unlockSpeech,{once:true});
+document.addEventListener("keydown",unlockSpeech,{once:true});
+function waitVoices(){
+  if(loadVoices().length)return Promise.resolve();
+  return new Promise(res=>{
+    let done=false;const fin=()=>{if(!done){done=true;res();}};
+    try{speechSynthesis.onvoiceschanged=()=>{loadVoices();fin();};}catch(e){}
+    setTimeout(fin,350);
+  });
+}
+async function speak(text,lang){
+  if(!("speechSynthesis" in window)){ speakStatus("⚠ 呢部裝置唔支援朗讀，請檢查瀏覽器或改用文字閱讀。",true); return; }
+  unlockSpeech();
+  const sentences=jqSplitSentences(text);
+  if(!sentences.length){speakStatus("⚠ 未有文字可以朗讀。",true);return;}
+  const wasSpeaking=speaking||speakQueue.length>0;
+  const gen=++speakGen;
+  speakQueue=sentences.map(x=>({s:x,lang}));speakTotal=sentences.length;speakDoneCount=0;
+  if(wasSpeaking){try{speechSynthesis.cancel();}catch(e){}}
+  speakStatus("🔊 準備朗讀，共 "+speakTotal+" 句…");
+  await waitVoices();
+  if(wasSpeaking)await new Promise(r=>setTimeout(r,150)); // cancel→即 speak 會被 iOS 食句，延遲先開始
+  if(gen!==speakGen)return;
+  speaking=false;nextSpeak(gen);
+}
+function nextSpeak(gen){
+  if(gen!==undefined&&gen!==speakGen)return;
+  const item=speakQueue.shift();
+  if(!item){speaking=false;speakStatus("✓ 朗讀完成（共 "+speakTotal+" 句）。");return;}
+  speaking=true;speakDoneCount++;
+  const v=pickVoice(item.lang);
+  const u=new SpeechSynthesisUtterance(item.s);
+  u.lang=item.lang;if(v)u.voice=v;
   u.rate=S.settings.slowRead?0.72:0.92;
-  let done=false; const fin=()=>{if(!done){done=true;nextSpeak();}};
-  u.onend=fin; u.onerror=fin; setTimeout(fin,Math.max(4000,item.s.length*450));
-  try{speechSynthesis.speak(u)}catch(e){fin()}
+  speakStatus("🔊 朗讀第 "+speakDoneCount+" / "+speakTotal+" 句"+(v?"・聲線："+v.name+" ("+v.lang+")":"・未偵測到專屬聲線，用系統預設聲"));
+  let done=false;
+  const fin=()=>{if(!done){done=true;nextSpeak(gen);}};
+  u.onend=fin;
+  u.onerror=e=>{
+    const err=(e&&e.error)||"unknown";
+    if(err!=="interrupted"&&err!=="canceled"){
+      speakStatus("⚠ 朗讀出錯（"+err+"）：請檢查靜音掣、音量，再撳測試朗讀。",true);
+    }
+    fin();
+  };
+  setTimeout(fin,Math.max(5000,[...item.s].length*600));
+  try{speechSynthesis.speak(u);}catch(e){speakStatus("⚠ 朗讀啟動失敗，請再撳一次測試朗讀。",true);fin();}
 }
-function stopSpeak(){ speakQueue=[]; speaking=false; try{speechSynthesis.cancel()}catch(e){} }
+function stopSpeak(){ speakGen++;speakQueue=[];speaking=false;try{speechSynthesis.cancel();}catch(e){} speakStatus("⏹ 已停止朗讀。"); }
 function soundCheckHTML(){
   const rows=[["廣東話 zh-HK","zh-HK"],["普通話 zh-TW","zh-TW"],["English en-US","en-US"]].map(([n,l])=>{
     const v=pickVoice(l); return `<tr><td>${n}</td><td>${v?esc(v.name)+" ("+esc(v.lang)+")":"未偵測到（可能要等載入，或裝置無呢把聲）"}</td>
@@ -70,6 +113,8 @@ function soundCheckHTML(){
   return `<div class="card"><h3>🔊 ${t("soundCheck")}</h3><p class="small muted">如果聽唔到：檢查裝置靜音掣、音量，同埋程式內音效開關。首次撳掣先會解鎖聲音。</p>
   <table><tr><th>語言</th><th>偵測到嘅聲音</th><th></th></tr>${rows}</table>
   <label><input type="checkbox" id="slowRead" ${S.settings.slowRead?"checked":""}> ${t("slowRead")}</label>
+  <p class="speak-status" role="status" aria-live="polite">撳「${t("testSound")}」試聽；狀態會顯示第幾句同聲線名，聽唔到會大字提示，唔會靜默冇聲。</p>
+  <p class="small muted">iPhone／iPad：請先撳一次畫面解鎖聲音，檢查側邊靜音掣同音量；長文會自動分句逐句讀。</p>
   <label><input type="checkbox" id="soundOff" ${S.settings.soundOff?"checked":""}> ${t("soundOff")}</label></div>`;
 }
 function bindSound(root){ (root||document).querySelectorAll("[data-speak]").forEach(b=>b.onclick=()=>speak(b.dataset.text,b.dataset.speak));
@@ -109,7 +154,10 @@ function viewMe(){
   <button class="card menu-card" data-go="#/mastery">🗺<b>${t("mastery")}</b></button>
   <button class="card menu-card" data-go="#/guide">📖<b>${t("guide")}</b></button>
   <button class="card menu-card" data-go="#/deep">🚀<b>${t("deep")}</b></button>
-  <button class="card menu-card" data-go="#/badges">🏅<b>${t("badges")}</b></button></div>`;
+  <button class="card menu-card" data-go="#/badges">🏅<b>${t("badges")}</b></button>
+  <button class="card menu-card" data-go="#/writing">✍️<b>${t("writingStudio")}</b></button>
+  <button class="card menu-card" data-go="#/wrongbook">📕<b>${t("wrongBook")}</b></button>
+  <button class="card menu-card" data-go="#/parentcards">💌<b>${t("parentCards")}</b></button></div>`;
 }
 function viewHome(){
   const tired=S.mood==="tired";
@@ -129,7 +177,7 @@ function viewHome(){
   <p class="small muted">建議一次做 ${moodCount()} 題，隨時休息，唔會扣星。${t("previewNext")}：揀科目 → 筆記／工作紙／遊戲。</p></div>
   ${subjectGroups(false)}
   <details class="group"><summary>${t("tools")}</summary><div class="grid tools-grid">
-  ${[["#/planner","🗓",t("planner")],["#/flashcards","🃏",t("flashcards")],["#/search","🔎",t("searchAll")],["#/teacher","🧑‍🏫",t("teacher")],["#/mastery","🗺",t("mastery")],["#/transition","🎒",t("transition")],["#/ai","✦",t("ai")],["#/guide","📖",t("guide")],["#/feedback","✏️",t("feedback")],["#/deep","🚀",t("deep")],["#/badges","🏅",t("badges")],["#/coop","🤝",t("coop")],["#/support","♥",t("support")]].map(([h,ic,label])=>`<button class="card menu-card" data-go="${h}">${ic}<b>${label}</b></button>`).join("")}
+  ${[["#/planner","🗓",t("planner")],["#/flashcards","🃏",t("flashcards")],["#/search","🔎",t("searchAll")],["#/teacher","🧑‍🏫",t("teacher")],["#/mastery","🗺",t("mastery")],["#/transition","🎒",t("transition")],["#/ai","✦",t("ai")],["#/guide","📖",t("guide")],["#/feedback","✏️",t("feedback")],["#/deep","🚀",t("deep")],["#/badges","🏅",t("badges")],["#/coop","🤝",t("coop")],["#/writing","✍️",t("writingStudio")],["#/projects","🧭",t("projects")],["#/wrongbook","📕",t("wrongBook")],["#/classroom","🖥️",t("classroom")],["#/parentcards","💌",t("parentCards")],["#/support","♥",t("support")]].map(([h,ic,label])=>`<button class="card menu-card" data-go="${h}">${ic}<b>${label}</b></button>`).join("")}
   </div></details>
   <p class="small muted">${t("contentNote")} ${t("offline")}</p>`;
 }
@@ -155,12 +203,15 @@ function viewNotes(s){
     <section class="note-sec sec-example"><h3>${t("example")}</h3><p>${esc(tp.example)}</p></section>
     <section class="note-sec sec-mistake"><h3>${t("mistake")}</h3><p>${esc(tp.mistake)}</p></section>
     <section class="note-sec sec-memory"><h3>${t("memory")}</h3><p>${esc(tp.memory)}</p></section>
-    <section class="note-sec sec-vocab"><h3>${t("vocab")}</h3><p>${tp.vocab.map(v=>`<span class="vocab-chip">${esc(v)}</span>`).join(" ")}</p></section>
+    <section class="note-sec sec-vocab"><h3>${t("vocab")}</h3><p>${tp.vocab.map(v=>`<span class="vocab-chip">${esc(v)} · ${esc(jqToSimplified(v))}</span>`).join(" ")}</p></section>
+    ${tp.deepExample?`<section class="note-sec sec-deep"><h3>${t("deepExample")}</h3><p>${esc(tp.deepExample)}</p></section>`:""}
+    ${tp.curriculum?`<section class="note-sec sec-curr"><h3>${t("curriculumMap")}</h3><p>${esc(tp.curriculum)}</p></section>`:""}
+    ${tp.selfCheck?`<section class="note-sec sec-check"><h3>${t("selfCheck")}</h3><p>${esc(tp.selfCheck)}</p></section>`:""}
     ${S.lang!=="zh-Hant"&&tp.summary?`<p class="feedback"><b>${t("summary")}：</b>${esc(tp.summary[S.lang]||"")}</p>`:""}
     <div class="row note-tools"><button data-read="${esc(tp.title+"。"+tp.points.join("。"))}">🔊 ${t("read")}</button>
     <button data-stop="1">${t("stop")}</button>
     <button data-fav="${tp.id}" aria-pressed="${S.favs.includes(tp.id)}">♥ ${t("fav")}</button>
-    <button data-feedback="${esc(tp.title)}">✏️ ${t("feedback")}</button></div></article>`).join("")}</div>`;
+    <button data-feedback="${esc(tp.title)}">✏️ ${t("feedback")}</button></div></article>`).join("")}</div>`+glossaryHTML(s);
 }
 function viewChecklist(s){
   const items=s.grades[S.grade-1].flatMap(tp=>tp.points.map(p=>({id:tp.id+"|"+p,label:tp.title+"："+p})));
@@ -217,7 +268,8 @@ function bindQuestions(areaId,list,ansObj){
     el.textContent=lvl===1?`${t("hint1")}：諗下「${q.topic}」嘅重點。`:lvl===2?`${t("hint2")}：${q.explain}`:`${t("hint3")}：參考答案係 ${jqAnswerText(q)}`;});
 }
 function recordSheetAttempts(list,ansObj){
-  list.forEach((q,i)=>{const ok=jqGradeQuestion(q,ansObj[i]).ok;S.attempts=jqRecordAttempt(S.attempts||{},q,ok);});
+  list.forEach((q,i)=>{const ok=jqGradeQuestion(q,ansObj[i]).ok;S.attempts=jqRecordAttempt(S.attempts||{},q,ok);
+    S.wrongBook=jqUpdateWrongBook(S.wrongBook||{},q,ok);});
 }
 function renderSheet(s,showAns){
   const area=$("#wsArea"); if(!sheet||!area){if(area)area.innerHTML="";return;}
@@ -456,7 +508,7 @@ function viewSettings(){
   <div class="card"><h2>♿ ${t("a11y")}</h2><p>WCAG 2.2 AA 審核摘要：科目色對比全部 ≥4.5:1、主要按鈕 ≥56px、焦點可見、鍵盤可達、跳至內容連結、減少動畫、四闊度實測唔溢出。詳見倉庫 docs/accessibility-audit-v1.2.md。真機螢幕閱讀器未驗，唔聲稱完美。</p></div>
   <div class="card"><h2>備份</h2><p class="small muted">資料只存裝置。匯出剔除 AI Key。</p>
   <div class="row"><button data-go="#/backupqr">📱 ${t("backupQr")}</button><button id="expBtn">${t("export")}</button><label class="btn">${t("import")}<input type="file" id="impFile" accept=".json" hidden></label></div>
-  <p class="small muted">${t("version")} 1.4.0 · ${t("noAds")} · ${t("offline")}</p></div>`;
+  <p class="small muted">${t("version")} 1.5.0 · ${t("noAds")} · ${t("offline")}</p></div>`;
 }
 function viewParent(){
   const doneCount=Object.values(S.done).filter(Boolean).length;
@@ -548,6 +600,10 @@ function bindSubject(s,tab){
 }
 function bindAI(){
   bindCommon();
+  try{const pre=sessionStorage.getItem("jq_ai_text");const rub=sessionStorage.getItem("jq_ai_rubric");
+    if(pre){$("#aiText").value=pre;sessionStorage.removeItem("jq_ai_text");}
+    if(rub&&$("#aiRubric")){$("#aiRubric").value=rub;sessionStorage.removeItem("jq_ai_rubric");}
+  }catch(e){}
   $("#localCheckBtn").onclick=()=>{const kw=$("#aiKw").value.split(/[,，]/).map(x=>x.trim()).filter(Boolean);
     const r=jqLocalWritingCheck($("#aiText").value,kw);
     $("#aiResult").innerHTML=`<p class="feedback">${t("localCheck")}：${t("chars")} ${r.chars} · ${t("paras")} ${r.paras} · ${t("sentences")} ${r.sentences} · 關鍵詞覆蓋 ${r.keywordHits.length}/${r.keywordTotal}${r.keywordHits.length?"（"+r.keywordHits.map(esc).join("、")+"）":""}。<br>結構提示：${r.paras>=3?"有分段，幾好。":"試下分開頭、中間、結尾三段。"} ${t("scoreNote")}</p>`;};
@@ -597,8 +653,9 @@ function render(){
   else if(parts[0]==="review"){ app.innerHTML=viewReview(); bindCommon();
     $$("[data-review-done]").forEach(b=>b.onclick=()=>{S.review.splice(+b.dataset.reviewDone,1);addStars(1);save();render();}); }
   else if(parts[0]==="calm"){ app.innerHTML=viewCalm(); bindCommon();
-    const cb=$("#calmTimer"); if(cb)cb.onclick=()=>{let n=60;$("#calmMsg").textContent="休息中…"+n+" 秒";
-      const iv=setInterval(()=>{n--;if(n<=0){clearInterval(iv);$("#calmMsg").textContent="休息完，慢慢返嚟。";}else $("#calmMsg").textContent="休息中…"+n+" 秒";},1000);}; }
+    const cb=$("#calmTimer"); if(cb)cb.onclick=()=>{let n=60;const cm=$("#calmMsg");if(cm)cm.textContent="休息中…"+n+" 秒";
+      const iv=setInterval(()=>{const m=$("#calmMsg");if(!m){clearInterval(iv);return;}n--;
+        if(n<=0){clearInterval(iv);m.textContent="休息完，慢慢返嚟。";}else m.textContent="休息中…"+n+" 秒";},1000);}; }
   else if(parts[0]==="subjects"){ app.innerHTML=viewSubjects(); bindCommon(); }
   else if(parts[0]==="me"){ app.innerHTML=viewMe(); bindCommon(); }
   else if(parts[0]==="support"){ app.innerHTML=viewSupport(); bindCommon(); }
@@ -631,6 +688,11 @@ function render(){
   else if(parts[0]==="coop"){ app.innerHTML=viewCoop(); bindCoop(); }
   else if(parts[0]==="printpack"){ app.innerHTML=viewPrintPack(); bindPrintPack(); }
   else if(parts[0]==="backupqr"){ app.innerHTML=viewBackupQr(); bindBackupQr(); }
+  else if(parts[0]==="writing"){ app.innerHTML=viewWriting(); bindWriting(); }
+  else if(parts[0]==="projects"){ app.innerHTML=viewProjects(); bindProjects(); }
+  else if(parts[0]==="wrongbook"){ app.innerHTML=viewWrongBook(); bindWrongBook(); }
+  else if(parts[0]==="classroom"){ app.innerHTML=viewClassroom(); bindClassroom(); }
+  else if(parts[0]==="parentcards"){ app.innerHTML=viewParentCards(); bindCommon(); }
   else { app.innerHTML=viewHome(); bindCommon(); }
   document.title=t("app")+" JuniorQuest HK";
   $$("footer.bottom button").forEach(b=>{const on=b.dataset.nav===parts[0]||(b.dataset.nav==="subjects"&&parts[0]==="subject")||(b.dataset.nav==="me"&&["settings","support","parent"].includes(parts[0]));
@@ -669,6 +731,12 @@ if(location.search.includes("selftest")){
   ok("codeRun",jqCodeRun(["forward","right","forward"]).x===1);
   ok("romanSearch",jqSearchSmart(JQ_DATA,"beiyu").length>=1&&jqSearchSmart(JQ_DATA,"equation").length>=1);
   ok("backupQr",!!jqParseBackupQr(jqBackupQrText(S).text));
+  ok("resourcesV15",JQ_DATA.resources.length>=56);
+  ok("notesDeep153",JQ_DATA.subjects.every(s=>s.grades.flat().every(n=>n.deepExample&&n.curriculum&&n.selfCheck)));
+  ok("glossary17",Object.keys(JQ_GLOSSARY).length===17&&Object.values(JQ_GLOSSARY).every(v=>v.length===6));
+  ok("splitSentences",jqSplitSentences("第一句。第二句！"+("字".repeat(90))+"。").length>=3);
+  ok("writingCheck",jqWritingCheck("我認為好。首先。其次。總括而言。","chi",[]).connectorsUsed.length>=3);
+  ok("projects3",JQ_PROJECTS.length===3&&JQ_PROJECTS.every(p=>p.steps.length===4));
   const d=document.createElement("div");d.id="selftest";d.textContent=out.join(" | ")+" | width="+window.innerWidth+" scrollW="+document.documentElement.scrollWidth;
   document.body.appendChild(d);
 }

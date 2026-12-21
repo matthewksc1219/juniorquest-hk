@@ -188,3 +188,14 @@ table{display:block;overflow-x:auto}
  .opt{border:1pt solid #999;min-height:0}
  a{color:#000;text-decoration:none}
 }
+
+/* v1.5 */
+.speak-status{font-size:1.05rem;font-weight:600;min-height:1.6em}
+.speak-error{font-size:1.25rem;color:#b91c1c;background:#fef2f2;border:2px solid #b91c1c;border-radius:12px;padding:.6rem .8rem}
+body.dark .speak-error{color:#fecaca;background:#450a0a}
+.classroom-q{font-size:clamp(1.6rem,4.5vw,2.6rem);line-height:1.45;font-weight:700}
+.classroom-opt{font-size:clamp(1.2rem,3vw,1.8rem);min-height:64px;text-align:left;width:100%}
+.classroom-opts{display:grid;gap:.7rem}
+.classroom-feedback{font-size:1.25rem}
+.table-wrap{overflow-x:auto}
+.note-sec.sec-deep{border-left-color:#0f766e}.note-sec.sec-curr{border-left-color:#7c3aed}.note-sec.sec-check{border-left-color:#d97706}

@@ -60,7 +60,7 @@ ok("i18n keys aligned x3",()=>{const a=Object.keys(L.JQ_I18N["zh-Hant"]).sort();
 ok("subject names trilingual",()=>data.subjects.forEach(s=>["zh-Hant","zh-Hans","en"].forEach(l=>assert.ok(s.name[l]))));
 ok("subject colors distinct",()=>assert.equal(new Set(data.subjects.map(s=>s.color)).size,17));
 
-ok("v1.3 version",()=>assert.equal(data.version,"1.3.0"));
+ok("v1.5 version",()=>assert.equal(data.version,"1.5.0"));
 ok("17 second games",()=>data.subjects.forEach(s=>assert.ok(s.game2&&s.game2.name&&s.game2.how,s.id)));
 ok("note summaries hans+en 153",()=>{let n=0;data.subjects.forEach(s=>s.grades.flat().forEach(x=>{assert.ok(x.summary&&x.summary["zh-Hans"]&&x.summary.en,x.id);n++;}));assert.equal(n,153);});
 ok("resources per subject per grade >=3",()=>{data.subjects.forEach(s=>{[1,2,3].forEach(g=>{
@@ -165,6 +165,57 @@ ok("backup QR roundtrip no keys",()=>{const S={stars:7,grade:2,done:{a:true},fav
   const core=L.jqParseBackupQr(qr.text);assert.equal(core.stars,7);assert.equal(core.grade,2);
   assert.equal(L.jqParseBackupQr("garbage"),null);assert.equal(L.jqParseBackupQr("JQBACKUP1:@@@"),null);});
 ok("i18n v1.4 keys x3",()=>{["deep","reading","mathSteps","lab","geoMap","historyCards","codeLab","shadow","badges","coop","printPack","backupQr","searchHint"]
+  .forEach(k=>["zh-Hant","zh-Hans","en"].forEach(l=>assert.ok(L.JQ_I18N[l][k],l+"/"+k)));});
+
+// ---- v1.5 實用深化 ----
+ok("speech split sentences long text",()=>{
+  const long="第一句講學習。第二句講溫習！"+("字".repeat(150))+"。最後一句？";
+  const parts=L.jqSplitSentences(long);
+  assert.ok(parts.length>=4,parts.length);
+  assert.ok(parts.every(x=>[...x].length<=62),parts.map(x=>[...x].length).join(","));
+  assert.deepEqual(L.jqSplitSentences(""),[]);
+  assert.deepEqual(L.jqSplitSentences("你好。"),["你好。"]);});
+ok("voice pick zh-HK first",()=>{
+  const vs=[{name:"Mei-Jia",lang:"zh-TW"},{name:"Sin-ji",lang:"zh-HK"},{name:"Samantha",lang:"en-US"}];
+  assert.equal(L.jqPickVoice(vs,"zh-HK").name,"Sin-ji");
+  assert.equal(L.jqPickVoice(vs,"zh-TW").name,"Mei-Jia");
+  assert.equal(L.jqPickVoice([{name:"Yue",lang:"yue-HK"}],"zh-HK").name,"Yue");
+  assert.equal(L.jqPickVoice([],"zh-HK"),null);});
+ok("simplified conversion",()=>{
+  assert.equal(L.jqToSimplified("學習詞彙"),"学习词汇");
+  assert.ok(L.jqToSimplified("數學重點").includes("数学"));});
+ok("writing check chi+eng",()=>{
+  const r=L.jqWritingCheck("我認為環保重要。\n首先回收，其次節約。\n總括而言要行動。","chi",["環保","責任"]);
+  assert.ok(r.connectorsUsed.length>=3);assert.ok(r.hasOpening&&r.hasEnding);
+  assert.equal(r.keywordHits.length,1);assert.ok(r.suggestions.length>=1);
+  const e=L.jqWritingCheck("In my opinion, reading is fun. First, it helps. However, time is short. In conclusion, read daily.","eng",["reading"]);
+  assert.ok(e.connectorsUsed.includes("however"));assert.ok(e.hasEnding);});
+ok("wrong book graduation",()=>{
+  let b={};const q={subject:"math",topic:"方程"};
+  b=L.jqUpdateWrongBook(b,q,false);assert.equal(b["math|方程"].graduated,false);
+  b=L.jqUpdateWrongBook(b,q,true);assert.equal(b["math|方程"].streak,1);
+  b=L.jqUpdateWrongBook(b,q,true);assert.equal(b["math|方程"].graduated,true);
+  b=L.jqUpdateWrongBook(b,q,false);assert.equal(b["math|方程"].graduated,false);
+  const rows=L.jqWrongBookRows(b,{"chi|比喻":{subject:"chi",topic:"比喻",ok:1,total:3}});
+  assert.equal(rows.length,2);});
+ok("notes deepened 153",()=>{let n=0;data.subjects.forEach(s=>s.grades.flat().forEach(x=>{
+  assert.ok(x.deepExample&&x.curriculum&&x.selfCheck,x.id);n++;}));assert.equal(n,153);});
+ok("resources expanded verified",()=>{
+  assert.ok(data.resources.length>=56,data.resources.length);
+  data.resources.forEach(r=>{assert.ok(r.verified,r.title);assert.ok(r.subsNote,r.title);});
+  const kinds=new Set(data.resources.map(r=>r.kind));
+  assert.ok(kinds.has("video")&&kinds.has("interactive"));
+  data.subjects.forEach(s=>{[1,2,3].forEach(g=>{
+    const c=data.resources.filter(r=>{const m=r.grades.match(/S(\d)-S(\d)/);
+      return (r.subs==="all"||r.subs.includes(s.id))&&m&&g>=+m[1]&&g<=+m[2];}).length;
+    assert.ok(c>=5,s.id+" S"+g+"="+c);});});});
+ok("v15.js wired + glossary",()=>{
+  const v15=fs2.readFileSync(__dirname+"/../v15.js","utf8");
+  assert.ok(v15.includes("JQ_GLOSSARY")&&v15.includes("viewWriting")&&v15.includes("viewWrongBook"));
+  assert.ok(fs2.readFileSync(__dirname+"/../index.html","utf8").includes("v15.js"));
+  assert.ok(fs2.readFileSync(__dirname+"/../sw.js","utf8").includes("v15.js"));
+  assert.ok(fs2.readFileSync(__dirname+"/../app.js","utf8").includes("jqSplitSentences"));});
+ok("i18n v1.5 keys x3",()=>{["writingStudio","projects","wrongBook","classroom","parentCards","glossary","speakStatus","deepExample","curriculumMap","selfCheck"]
   .forEach(k=>["zh-Hant","zh-Hans","en"].forEach(l=>assert.ok(L.JQ_I18N[l][k],l+"/"+k)));});
 console.log(`Node tests: ${pass} passed, ${fail} failed`);
 process.exit(fail?1:0);

@@ -142,7 +142,7 @@ function viewDeep(){
   const items=[["#/reading","📖",t("reading")],["#/mathsteps","🧮",t("mathSteps")],["#/lab","🔬",t("lab")],
   ["#/geomap","🗺️",t("geoMap")],["#/historycards","🏛️",t("historyCards")],["#/codelab","💻",t("codeLab")],
   ["#/shadow","🎤",t("shadow")],["#/badges","🏅",t("badges")],["#/coop","🤝",t("coop")],
-  ["#/printpack","🖨️",t("printPack")],["#/backupqr","📱",t("backupQr")]];
+  ["#/printpack","🖨️",t("printPack")],["#/backupqr","📱",t("backupQr")],["#/writing","✍️",t("writingStudio")],["#/projects","🧭",t("projects")],["#/wrongbook","📕",t("wrongBook")],["#/classroom","🖥️",t("classroom")],["#/parentcards","💌",t("parentCards")]];
   return `<h1>🚀 ${t("deep")}</h1><p class="muted">慢慢嚟，一次做一樣。答錯唔扣星，隨時休息。</p>
   <div class="grid">${items.map(([h,ic,n])=>`<button class="card menu-card" data-go="${h}">${ic}<b>${n}</b></button>`).join("")}</div>
   <div class="row"><button data-go="#/calm">🌿 ${t("rest")}</button><button data-go="#/home">← ${t("home")}</button></div>`;

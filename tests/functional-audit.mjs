@@ -286,6 +286,84 @@ const expr=`(async()=>{
  if(document.querySelector('[data-review-done]')){const n=S.review.length;click('[data-review-done]');await sleep(80);
    ok('review complete removes', S.review.length===n-1);}
  else ok('review empty state', txt().includes('空'));
+
+ // ---- v1.5 實用深化全功能審核 ----
+ for(const r of ['writing','projects','wrongbook','classroom','parentcards']){
+   await go('#/'+r); ok('v15 route '+r, txt().length>20);
+ }
+ // speech mock: 分句 queue + 聲線選擇 + 狀態顯示
+ const spoken=[];
+ window.SpeechSynthesisUtterance=class{constructor(t){this.text=t;this.lang='';this.voice=null;this.rate=1;}};
+ Object.defineProperty(window,'speechSynthesis',{configurable:true,value:{
+   getVoices:()=>[ {name:'Mei-Jia',lang:'zh-TW'},{name:'Sin-ji',lang:'zh-HK'},{name:'Samantha',lang:'en-US'} ],
+   speak:u=>{spoken.push({text:u.text,lang:u.lang,voice:u.voice&&u.voice.name});
+     if(u.text.trim())setTimeout(()=>u.onend&&u.onend(),10);},
+   cancel:()=>{},onvoiceschanged:null}});
+ await go('#/support');
+ ok('sound check status area', !!document.querySelector('.speak-status'));
+ click('[data-speak="zh-HK"]'); await sleep(300);
+ ok('speech mock speaks zh-HK voice', spoken.some(x=>x.voice==='Sin-ji'), JSON.stringify(spoken));
+ const longText='第一句講學習。第二句講溫習！'+('字'.repeat(120))+'。最後一句完成？';
+ spoken.length=0;
+ await speak(longText,'zh-HK'); await sleep(600);
+ const realSpoken=spoken.filter(x=>x.text.trim());
+ ok('speech long text split queue', realSpoken.length>=3, 'chunks='+realSpoken.length);
+ ok('speech status shows progress/done', (document.querySelector('.speak-status')?.textContent||'').includes('句'),
+   document.querySelector('.speak-status')?.textContent);
+ stopSpeak(); await sleep(50);
+ ok('speech stop status', (document.querySelector('.speak-status')?.textContent||'').includes('停止'));
+ // writing studio: insert scaffold + check + draft saved
+ await go('#/writing');
+ click('[data-wprompt]'); await sleep(50);
+ ok('writing prompt picked', txt().includes('題目：'));
+ click('[data-winsert]'); await sleep(50);
+ const wta=document.querySelector('#wText');
+ wta.value='我認為環保好重要。\\n首先回收，其次節約用電，例如關燈。\\n總括而言，每個人都要行動。';
+ wta.dispatchEvent(new Event('input',{bubbles:true}));
+ ok('writing draft saved local', (S.writingDraft||'').includes('環保'));
+ click('#wCheck'); await sleep(100);
+ ok('writing local check connectors', txt().includes('連接詞用到')&&txt().includes('唔係 AI 評分'));
+ click('[data-wlang="eng"]'); await sleep(100);
+ ok('writing english switch', txt().includes('English Writing'));
+ click('#wToAI'); await sleep(150);
+ ok('writing to AI preload', (document.querySelector('#aiText')?.value||'').includes('環保'));
+ // projects: check steps progress
+ await go('#/projects'); ok('projects 3 cards', document.querySelectorAll('[data-project]').length===12);
+ const pc=document.querySelector('[data-project="climate"][data-step="0"]'); pc.click(); await sleep(100);
+ ok('project step progress saved', (S.projects.climate||[]).includes(0)&&txt().includes('1/4'));
+ // wrong book: seed wrong, redo, graduate path
+ S.wrongBook=jqUpdateWrongBook(S.wrongBook||{},{subject:'math',topic:'方程'},false); save();
+ await go('#/wrongbook');
+ ok('wrongbook shows topic', txt().includes('方程')&&txt().includes('一鍵重做'));
+ click('[data-redo="math"]'); await sleep(700);
+ ok('wrongbook redo generated', document.querySelectorAll('#redoArea .q').length===3);
+ // answer all correctly via bank data
+ wrongRedo.forEach((q,i)=>{ if(q.options){const b=document.querySelector('#redoArea [data-q="'+i+'"][data-o="'+q.answer+'"]'); if(b)b.click();}
+   else if(q.kind==='fill'){const inp=document.querySelector('#redoArea [data-fill="'+i+'"]'); if(inp){inp.value=q.answerText;inp.dispatchEvent(new Event('input',{bubbles:true}));}}
+   else if(q.kind==='short'){const inp=document.querySelector('#redoArea [data-short="'+i+'"]'); if(inp){inp.value=q.keywords.join(' ');inp.dispatchEvent(new Event('input',{bubbles:true}));}}
+   else if(q.kind==='match'){q.pairs.forEach((pr,pi)=>{const sel=document.querySelector('#redoArea [data-match="'+i+'"][data-pi="'+pi+'"]'); if(sel){sel.value=pr[1];sel.dispatchEvent(new Event('change',{bubbles:true}));}});}
+   else if(q.kind==='order'){q.items.forEach((_,xi)=>{const sel=document.querySelector('#redoArea [data-order="'+i+'"][data-xi="'+xi+'"]'); if(sel){sel.value=String(xi+1);sel.dispatchEvent(new Event('change',{bubbles:true}));}});}
+ });
+ click('#redoSubmit'); await sleep(150);
+ ok('wrongbook redo feedback', txt().includes('答啱 3/3'), txt().slice(txt().indexOf('答啱'),txt().indexOf('答啱')+40));
+ // classroom: start, pick, reveal, next
+ await go('#/classroom'); click('#clsStart'); await sleep(700);
+ ok('classroom big question', !!document.querySelector('.classroom-q')&&txt().includes('第 1 /'));
+ const co=document.querySelector('[data-cls-opt]'); if(co)co.click(); await sleep(60);
+ click('#clsReveal'); await sleep(80);
+ ok('classroom reveal answer', txt().includes('參考答案'));
+ click('#clsNext'); await sleep(80);
+ ok('classroom next question', txt().includes('第 2 /'));
+ // parent cards 17
+ await go('#/parentcards');
+ ok('parent cards 17 subjects', document.querySelectorAll('.grid .card').length===17&&txt().includes('一分鐘陪溫'));
+ // notes deep + glossary
+ await go('#/subject/chi/notes');
+ ok('notes deep sections', txt().includes('生活應用例子')&&txt().includes('課程範疇對照')&&txt().includes('自檢一問'));
+ ok('glossary trilingual table', txt().includes('重點詞彙三語對照')&&txt().includes('narrative'));
+ // resources expanded
+ await go('#/subject/math/resources');
+ ok('resources expanded math', JQ_DATA.resources.length>=56&&txt().includes('互動電子評估'));
  // overflow final
  ok('no horizontal overflow', document.documentElement.scrollWidth<=innerWidth+1, document.documentElement.scrollWidth+'/'+innerWidth);
  }catch(e){R.push('FAIL exception :: '+(e.stack||e));}

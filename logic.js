@@ -318,4 +318,84 @@ function jqParseBackupQr(text){
     if(core.v!==1)return null;return core;}catch(e){return null;}
 }
 
-if (typeof module !== "undefined") module.exports = { jqShuffle, jqSplitDictation, jqCompareDictation, jqMakeWorksheet, jqGradeWorksheet, jqReviewDates, jqProgress, jqCheckMatch, jqCheckOrder, jqCheckClassify, jqCheckSim, jqLocalWritingCheck, jqDetectPersonal, jqStripKeys, JQ_I18N, jqSeededRandom, jqTeacherCode, jqParseTeacherCode, jqPlanDays, jqNextCard, jqSearchAll, jqWeeklyReport, JQ_RUBRICS, jqRubricPrompt, jqGame2Questions, jqGradeQuestion, jqAnswerText, jqWrongCause, jqRecordAttempt, jqMastery, jqMigrateProfiles, jqOfflinePack, jqDictationSets, JQ_TRANSITION, jqFeedbackText, jqRomanToChinese, jqSearchSmart, jqBadges, jqCodeRun, jqBackupPreview, jqBackupQrText, jqParseBackupQr, JQ_ROMAN };
+// ---- v1.5 實用深化 ----
+// 朗讀分句：先按句號，再按逗號/長度切，避免 iOS 長文單句截斷
+function jqSplitSentences(text,maxLen){
+  const max=maxLen||60;
+  const raw=String(text||"").replace(/\s+/g," ").trim();
+  if(!raw)return [];
+  const parts=raw.split(/(?<=[。！？.!?；;])\s*/).filter(Boolean);
+  const out=[];
+  parts.forEach(p=>{
+    let rest=p.trim();
+    while([...rest].length>max){
+      const chars=[...rest];
+      let cut=-1;
+      for(let i=Math.min(max,chars.length-1);i>Math.floor(max*0.4);i--){
+        if("，、：,:".includes(chars[i])){cut=i+1;break;}
+      }
+      if(cut<0)cut=max;
+      out.push(chars.slice(0,cut).join("").trim());
+      rest=chars.slice(cut).join("").trim();
+    }
+    if(rest)out.push(rest);
+  });
+  return out.filter(Boolean);
+}
+function jqPickVoice(voices,lang){
+  const list=voices||[];
+  const pref={"zh-HK":["zh-hk","yue","zh-tw","zh"],"zh-TW":["zh-tw","zh-hk","zh"],"en-US":["en-us","en-gb","en"]}[lang]||[String(lang||"").toLowerCase()];
+  for(const p of pref){
+    const v=list.find(v=>v&&v.lang&&String(v.lang).toLowerCase().replace("_","-").startsWith(p));
+    if(v)return v;
+  }
+  return null;
+}
+const JQ_S2T={"學習":"学习","詞彙":"词汇","重點":"重点","溫習":"温习","數學":"数学","科學":"科学","歷史":"历史","地理":"地理","經濟":"经济","社會":"社会","設計":"设计","視覺":"视觉","藝術":"艺术","體育":"体育","音樂":"音乐","普通話":"普通话","中國":"中国","語文":"语文","英文":"英文","商業":"商业","宗教":"宗教","生命":"生命","公民":"公民","資訊":"资讯","科技":"科技","生活":"生活","方程":"方程","比喻":"比喻","閱讀":"阅读","寫作":"写作","環境":"环境","氣候":"气候","實驗":"实验","觀察":"观察","結論":"结论","變量":"变量","預算":"预算","消費":"消费","儲蓄":"储蓄","健康":"健康","運動":"运动","節奏":"节奏","旋律":"旋律","構圖":"构图","色彩":"色彩","安全":"安全","網絡":"网络","編程":"编程","數據":"数据","圖表":"图表","地圖":"地图","方向":"方向","比例尺":"比例尺","人物":"人物","事件":"事件","因果":"因果","影響":"影响","政府":"政府","市場":"市场","價格":"价格","成本":"成本","盈利":"盈利","營養":"营养","均衡":"均衡","材料":"材料","結構":"结构","功能":"功能","創意":"创意","表達":"表达","組織":"组织","段落":"段落","連接詞":"连接词","開頭":"开头","結尾":"结尾","例子":"例子","錯誤":"错误","記憶":"记忆","詞性":"词性","修辭":"修辞","記敘":"记叙","說明":"说明","議論":"议论","抒情":"抒情"};
+const JQ_CHAR_S={"學":"学","習":"习","詞":"词","彙":"汇","點":"点","溫":"温","數":"数","歷":"历","經":"经","濟":"济","會":"会","設":"设","計":"计","視":"视","覺":"觉","藝":"艺","體":"体","樂":"乐","話":"话","國":"国","語":"语","業":"业","資":"资","訊":"讯","環":"环","氣":"气","實":"实","驗":"验","觀":"观","結":"结","論":"论","變":"变","預":"预","費":"费","儲":"储","運":"运","動":"动","節":"节","構":"构","圖":"图","網":"网","絡":"络","編":"编","據":"据","圖":"图","場":"场","價":"价","營":"营","養":"养","結":"结","創":"创","達":"达","組":"组","織":"织","連":"连","開":"开","頭":"头","錯":"错","誤":"误","憶":"忆","辭":"辞","敘":"叙","說":"说","議":"议","個":"个","們":"们","這":"这","裡":"里","麼":"么","為":"为","與":"与","對":"对","時":"时","間":"间","題":"题","寫":"写","讀":"读","聽":"听","講":"讲","認":"认","識":"识","讓":"让","還":"还","進":"进","遠":"远","邊":"边","選":"选","適":"适","應":"应","當":"当","從":"从","來":"来","後":"后","發":"发","現":"现","長":"长","門":"门","問":"问","關":"关","係":"系","統":"统","萬":"万","億":"亿","錢":"钱","買":"买","賣":"卖","貨":"货","質":"质","產":"产","農":"农","醫":"医","藥":"药","衛":"卫","護":"护","環":"环","境":"境","灣":"湾","島":"岛","區":"区","縣":"县","鎮":"镇","鄉":"乡","廣":"广","東":"东","漢":"汉","灣":"湾","臺":"台","灣":"湾","書":"书","畫":"画","詩":"诗","詞":"词","歌":"歌","劇":"剧","戲":"戏","場":"场","館":"馆","員":"员","師":"师","導":"导","領":"领","隊":"队","員":"员","將":"将","軍":"军","戰":"战","爭":"争","勝":"胜","敗":"败","強":"强","弱":"弱","輕":"轻","重":"重","難":"难","易":"易","簡":"简","單":"单","複":"复","雜":"杂","細":"细","粗":"粗","寬":"宽","窄":"窄","高":"高","低":"低","深":"深","淺":"浅","濃":"浓","淡":"淡","熱":"热","冷":"冷","暖":"暖","涼":"凉","乾":"干","濕":"湿","淨":"净","髒":"脏","亂":"乱","齊":"齐","整":"整"};
+function jqToSimplified(text){
+  let s=String(text||"");
+  Object.keys(JQ_S2T).sort((a,b)=>b.length-a.length).forEach(k=>{s=s.split(k).join(JQ_S2T[k]);});
+  return [...s].map(c=>JQ_CHAR_S[c]||c).join("");
+}
+function jqWritingCheck(text,lang,keywords){
+  const base=jqLocalWritingCheck(text,keywords||[]);
+  const t=String(text||"");
+  const connectors=lang==="eng"
+    ?["first","then","next","however","because","for example","also","finally","in conclusion","on the other hand"]
+    :["首先","其次","然後","接著","不過","但是","因為","所以","例如","另外","最後","總括而言","由此可見"];
+  const used=connectors.filter(c=>lang==="eng"?new RegExp("\\b"+c.replace(/ /g,"\\s+")+"\\b","i").test(t):t.includes(c));
+  const hasOpening=lang==="eng"?/^(in my opinion|nowadays|recently|one day|last|when|many people)/i.test(t.trim()):/(我認為|近年|最近|有一天|記得|隨著|每個人|大家)/.test(t.slice(0,60));
+  const hasEnding=lang==="eng"?/(in conclusion|finally|all in all|i hope|i learned)/i.test(t):/(總括而言|最後|由此可見|我希望|我學會|值得我們)/.test(t);
+  const suggestions=[];
+  if(base.paras<3)suggestions.push(lang==="eng"?"Try 3 paragraphs: opening, body, ending.":"試下分開頭、中間、結尾三段。");
+  if(used.length<2)suggestions.push(lang==="eng"?"Add connectors such as 'first', 'however' and 'finally'.":"加連接詞，例如「首先」「不過」「最後」，令文章更順。");
+  if(!hasOpening)suggestions.push(lang==="eng"?"Start with a clear opening sentence.":"開頭加一句清楚交代主題。");
+  if(!hasEnding)suggestions.push(lang==="eng"?"End with your feeling or conclusion.":"結尾加感受或總結，唔好突然停。");
+  if(base.keywordTotal&&base.keywordHits.length<base.keywordTotal)suggestions.push(lang==="eng"?"Some keywords are not used yet.":"有關鍵詞未用到，睇下可唔可以自然加入。");
+  if(!suggestions.length)suggestions.push(lang==="eng"?"Structure looks complete. Read it aloud once to check flow.":"結構幾完整，朗讀一次檢查暢唔暢順。");
+  return {...base,connectorsUsed:used,connectorTotal:connectors.length,hasOpening,hasEnding,suggestions};
+}
+function jqUpdateWrongBook(book,q,ok){
+  const b=book&&typeof book==="object"?book:{};
+  const key=q.subject+"|"+q.topic;
+  const cur=b[key]||{subject:q.subject,topic:q.topic,streak:0,graduated:false,wrong:0,right:0};
+  if(ok){cur.right++;cur.streak++;if(cur.streak>=2)cur.graduated=true;}
+  else{cur.wrong++;cur.streak=0;cur.graduated=false;}
+  b[key]=cur;return b;
+}
+function jqWrongBookRows(book,attempts){
+  const map={};
+  Object.values(book||{}).forEach(r=>{map[r.subject+"|"+r.topic]={...r};});
+  Object.values(attempts||{}).forEach(r=>{
+    const k=r.subject+"|"+r.topic;
+    if(!map[k]&&r.total>r.ok)map[k]={subject:r.subject,topic:r.topic,streak:0,graduated:false,wrong:r.total-r.ok,right:r.ok};
+  });
+  return Object.values(map).sort((a,b)=>(a.graduated-b.graduated)||a.subject.localeCompare(b.subject)||a.topic.localeCompare(b.topic));
+}
+const JQ_I18N_V15={
+"zh-Hant":{writingStudio:"寫作小工坊",projects:"跨科專題探險",wrongBook:"錯題本",classroom:"課堂投屏模式",parentCards:"家長引導卡",glossary:"重點詞彙三語對照",speakStatus:"朗讀狀態",testRead:"測試朗讀",deepExample:"生活應用例子",curriculumMap:"課程範疇對照",selfCheck:"自檢一問"},
+"zh-Hans":{writingStudio:"写作小工坊",projects:"跨科专题探险",wrongBook:"错题本",classroom:"课堂投屏模式",parentCards:"家长引导卡",glossary:"重点词汇三语对照",speakStatus:"朗读状态",testRead:"测试朗读",deepExample:"生活应用例子",curriculumMap:"课程范畴对照",selfCheck:"自检一问"},
+"en":{writingStudio:"Writing Studio",projects:"Cross-Subject Projects",wrongBook:"Mistake Notebook",classroom:"Classroom Projection",parentCards:"Parent Guide Cards",glossary:"Key Vocabulary in 3 Languages",speakStatus:"Read-aloud status",testRead:"Test read-aloud",deepExample:"Real-life example",curriculumMap:"Curriculum area",selfCheck:"Self-check question"}};
+Object.keys(JQ_I18N_V15).forEach(l=>Object.assign(JQ_I18N[l],JQ_I18N_V15[l]));
+if (typeof module !== "undefined") module.exports = { jqShuffle, jqSplitDictation, jqCompareDictation, jqMakeWorksheet, jqGradeWorksheet, jqReviewDates, jqProgress, jqCheckMatch, jqCheckOrder, jqCheckClassify, jqCheckSim, jqLocalWritingCheck, jqDetectPersonal, jqStripKeys, JQ_I18N, jqSeededRandom, jqTeacherCode, jqParseTeacherCode, jqPlanDays, jqNextCard, jqSearchAll, jqWeeklyReport, JQ_RUBRICS, jqRubricPrompt, jqGame2Questions, jqGradeQuestion, jqAnswerText, jqWrongCause, jqRecordAttempt, jqMastery, jqMigrateProfiles, jqOfflinePack, jqDictationSets, JQ_TRANSITION, jqFeedbackText, jqRomanToChinese, jqSearchSmart, jqBadges, jqCodeRun, jqBackupPreview, jqBackupQrText, jqParseBackupQr, JQ_ROMAN, jqSplitSentences, jqPickVoice, jqToSimplified, jqWritingCheck, jqUpdateWrongBook, jqWrongBookRows };
