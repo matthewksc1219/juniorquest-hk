@@ -19,7 +19,7 @@ function jqMakeWorksheet(questions, subject, grade, count, difficulty, rnd) {
   return pool.slice(0, Math.min(count, pool.length));
 }
 function jqGradeWorksheet(sheet, answers) {
-  let correct = 0; const detail = sheet.map((q, i) => { const ok = answers[i] === q.answer; if (ok) correct++; return { id: q.id, ok, answer: q.answer, explain: q.explain }; });
+  let correct = 0; const detail = sheet.map((q, i) => { const r = (typeof jqGradeQuestion==="function") ? jqGradeQuestion(q, answers[i]) : {ok: answers[i] === q.answer}; const ok = r.ok; if (ok) correct++; return { id: q.id, ok, answer: q.answer, explain: q.explain, partial: r.partial, total: r.total }; });
   return { correct, total: sheet.length, detail };
 }
 function jqReviewDates(fromISO) { const d = new Date(fromISO); return [1, 3, 7].map(n => { const x = new Date(d); x.setDate(x.getDate() + n); return x.toISOString().slice(0, 10); }); }
@@ -132,7 +132,7 @@ const r=JQ_RUBRICS[rubricKey]||JQ_RUBRICS.general;
 return "請按以下準則俾溫和、具體嘅改進建議，唔好俾分數或等級，唔好扮學校評分：\n"+r.criteria.map((c,i)=>(i+1)+". "+c).join("\n")+"\n\n學生答案：\n"+text;
 }
 function jqGame2Questions(questions,subject,grade,count,seed){
-const pool=questions.filter(q=>q.subject===subject&&(grade===0||q.grade===grade));
+const pool=questions.filter(q=>q.subject===subject&&(grade===0||q.grade===grade)&&q.options);
 return jqShuffle(pool,jqSeededRandom(seed||42)).slice(0,Math.min(count||6,pool.length));
 }
 const JQ_I18N_V11={
@@ -142,4 +142,94 @@ const JQ_I18N_V11={
 };
 Object.keys(JQ_I18N_V11).forEach(l=>Object.assign(JQ_I18N[l],JQ_I18N_V11[l]));
 
-if (typeof module !== "undefined") module.exports = { jqShuffle, jqSplitDictation, jqCompareDictation, jqMakeWorksheet, jqGradeWorksheet, jqReviewDates, jqProgress, jqCheckMatch, jqCheckOrder, jqCheckClassify, jqCheckSim, jqLocalWritingCheck, jqDetectPersonal, jqStripKeys, JQ_I18N, jqSeededRandom, jqTeacherCode, jqParseTeacherCode, jqPlanDays, jqNextCard, jqSearchAll, jqWeeklyReport, JQ_RUBRICS, jqRubricPrompt, jqGame2Questions };
+
+// ---- v1.2 純邏輯 ----
+function jqNormAns(s){ return String(s||"").trim().toLowerCase().replace(/[\s，。、；：！？,.!?;:'"「」『』（）()]/g,""); }
+function jqGradeQuestion(q,ans){
+  if(!q)return {ok:false,partial:0,total:1};
+  if(q.kind==="fill"){
+    const a=jqNormAns(ans); const ok=(q.accept||[q.answerText]).some(x=>jqNormAns(x)===a);
+    return {ok,partial:ok?1:0,total:1};
+  }
+  if(q.kind==="match"){
+    const picks=ans||{}; const correct=q.pairs.filter((p,i)=>picks[i]===p[1]).length;
+    return {ok:correct===q.pairs.length,partial:correct,total:q.pairs.length};
+  }
+  if(q.kind==="order"){
+    const picks=ans||{}; const correct=q.items.filter((_,i)=>+picks[i]===i+1).length;
+    return {ok:correct===q.items.length,partial:correct,total:q.items.length};
+  }
+  if(q.kind==="short"){
+    const text=String(ans||""); const hits=(q.keywords||[]).filter(k=>text.toLowerCase().includes(String(k).toLowerCase()));
+    const need=Math.max(1,Math.ceil((q.keywords||[]).length/2));
+    return {ok:hits.length>=need,partial:hits.length,total:(q.keywords||[]).length,hits,need,note:"本機關鍵詞檢查，唔係 AI 評分"};
+  }
+  const ok=ans===q.answer; return {ok,partial:ok?1:0,total:1};
+}
+function jqAnswerText(q){
+  if(q.kind==="fill")return q.answerText;
+  if(q.kind==="match")return q.pairs.map(p=>p[0]+" → "+p[1]).join("；");
+  if(q.kind==="order")return q.items.map((x,i)=>(i+1)+". "+x).join("；");
+  if(q.kind==="short")return "參考重點（提到關鍵詞："+(q.keywords||[]).join("、")+"）："+q.explain;
+  return "ABCD"[q.answer]+". "+q.options[q.answer];
+}
+const JQ_WRONG_CAUSE={mc:"概念未清",fill:"詞彙未記熟",match:"概念關係未清",order:"步驟次序未清",short:"表達組織要練習",scenario:"應用情境要練習"};
+function jqWrongCause(kind){ return JQ_WRONG_CAUSE[kind]||"概念未清"; }
+function jqRecordAttempt(attempts,q,ok){
+  const a=attempts||{}; const k=q.subject+"|"+q.topic;
+  const cur=a[k]||{subject:q.subject,topic:q.topic,ok:0,total:0,causes:{}};
+  cur.total++; if(ok)cur.ok++; else {const c=jqWrongCause(q.kind); cur.causes[c]=(cur.causes[c]||0)+1;}
+  a[k]=cur; return a;
+}
+function jqMastery(attempts,subjects,done){
+  return (subjects||[]).map(s=>{
+    const rows=Object.values(attempts||{}).filter(r=>r.subject===s.id);
+    const ok=rows.reduce((x,r)=>x+r.ok,0), total=rows.reduce((x,r)=>x+r.total,0);
+    const weak=rows.filter(r=>r.total>r.ok).sort((a,b)=>(b.total-b.ok)-(a.total-a.ok)).slice(0,3)
+      .map(r=>({topic:r.topic,cause:Object.entries(r.causes||{}).sort((a,b)=>b[1]-a[1])[0]?.[0]||"概念未清",ok:r.ok,total:r.total}));
+    const status=total===0?"未開始":(total>=6&&ok/total>=0.75)?"漸穩":"練習中";
+    const next=weak.length?("溫返「"+weak[0].topic+"」筆記，再玩小遊戲鞏固")
+      :total===0?"由一篇短筆記開始":"做一份工作紙或閃卡重溫保持手感";
+    return {subject:s.id,status,ok,total,weak,next};
+  });
+}
+function jqMigrateProfiles(oldState){
+  const base=oldState&&typeof oldState==="object"?oldState:{};
+  return {active:"p1",profiles:{p1:{name:"學生 1",state:base}}};
+}
+function jqOfflinePack(subject,questions){
+  const lines=[subject.name["zh-Hant"]+" 離線溫習包（JuniorQuest HK）","首次開啟需要網絡；呢個檔案下載後可離線睇。",""];
+  subject.grades.forEach((notes,gi)=>{ lines.push("== S"+(gi+1)+" ==");
+    notes.forEach(n=>{ lines.push("【"+n.title+"】"); n.points.forEach(p=>lines.push("• "+p));
+      lines.push("例子："+n.example,"常見錯誤："+n.mistake,"記憶法："+n.memory,"詞彙："+n.vocab.join("、"),""); }); });
+  lines.push("== 練習題（答案喺最後）==");
+  (questions||[]).forEach((q,i)=>{ lines.push((i+1)+". [S"+q.grade+" "+q.topic+"] "+q.q);
+    if(q.options)q.options.forEach((o,oi)=>lines.push("   "+"ABCD"[oi]+". "+o));
+    if(q.pairs)q.pairs.forEach(p=>lines.push("   "+p[0]+" → ？（"+q.pairs.map(x=>x[1]).join("／")+"）"));
+    if(q.items)q.items.forEach(x=>lines.push("   □ "+x)); });
+  lines.push("","== 答案 ==");
+  (questions||[]).forEach((q,i)=>lines.push((i+1)+". "+jqAnswerText(q)+"｜"+q.explain));
+  const text=lines.join("\n");
+  return {text,bytes:new TextEncoder().encode(text).length};
+}
+function jqDictationSets(subject){
+  const sets=[];
+  subject.grades.forEach((notes,gi)=>notes.forEach(n=>sets.push({grade:gi+1,title:n.title,words:n.vocab.slice()})));
+  return sets;
+}
+const JQ_TRANSITION={
+  checklist:["認識新學校環境同課室位置","試行一次返學路線，預留充足時間","準備書包、文具同水樽清單","練習自己記錄功課同交功課日期","認識求助方法：班主任、社工、家長","保持睡眠同早餐習慣，慢慢適應新節奏","參加一項課外活動，認識新朋友"],
+  interests:[["喜歡閱讀寫作","中國語文、英文、中國歷史、歷史"],["喜歡數字邏輯","數學、物理、經濟、資訊及通訊科技"],["喜歡實驗探究","物理、化學、生物、綜合科學"],["喜歡社會議題","地理、經濟、公民與社會發展、歷史"],["喜歡創作設計","視覺藝術、設計與應用科技、音樂"],["喜歡運動健康","體育、生物、健康管理與社會關懷"],["喜歡商業科技","企業會計與財務概論、資訊及通訊科技、經濟"]]
+};
+function jqFeedbackText(subjectName,noteTitle,type,desc){
+  return ["【JuniorQuest HK 內容校對回饋】","科目："+subjectName,"筆記："+noteTitle,"類型："+type,"說明："+desc,
+  "（呢段文字由裝置本機生成，唔會自動傳送；請自行複製俾老師／家長／開發者。）"].join("\n");
+}
+const JQ_I18N_V12={
+"zh-Hant":{mastery:"掌握度地圖",mock:"模擬卷模式",transition:"升中銜接・選科探索",guide:"教師／家長指南",feedback:"內容校對回饋",profiles:"學生檔案",offlinePack:"逐科離線包",diagram:"課題圖解（文字版在下）",wordSets:"默書詞庫（按科年級）",a11y:"無障礙審核摘要",fillQ:"填充題",matchQ:"配對題",orderQ:"排序題",shortQ:"短答題",scenarioQ:"情境題",mcQ:"選擇題"},
+"zh-Hans":{mastery:"掌握度地图",mock:"模拟卷模式",transition:"升中衔接・选科探索",guide:"教师／家长指南",feedback:"内容校对回馈",profiles:"学生档案",offlinePack:"逐科离线包",diagram:"课题图解（文字版在下）",wordSets:"默书词库（按科年级）",a11y:"无障碍审核摘要",fillQ:"填充题",matchQ:"配对题",orderQ:"排序题",shortQ:"短答题",scenarioQ:"情境题",mcQ:"选择题"},
+"en":{mastery:"Mastery Map",mock:"Mock Paper Mode",transition:"Transition & Subject Exploration",guide:"Teacher / Parent Guide",feedback:"Content Feedback",profiles:"Student Profiles",offlinePack:"Offline Subject Packs",diagram:"Topic diagram (text version below)",wordSets:"Dictation word sets by subject & grade",a11y:"Accessibility audit summary",fillQ:"Fill in the blank",matchQ:"Matching",orderQ:"Ordering",shortQ:"Short answer",scenarioQ:"Scenario",mcQ:"Multiple choice"}
+};
+Object.keys(JQ_I18N_V12).forEach(l=>Object.assign(JQ_I18N[l],JQ_I18N_V12[l]));
+
+if (typeof module !== "undefined") module.exports = { jqShuffle, jqSplitDictation, jqCompareDictation, jqMakeWorksheet, jqGradeWorksheet, jqReviewDates, jqProgress, jqCheckMatch, jqCheckOrder, jqCheckClassify, jqCheckSim, jqLocalWritingCheck, jqDetectPersonal, jqStripKeys, JQ_I18N, jqSeededRandom, jqTeacherCode, jqParseTeacherCode, jqPlanDays, jqNextCard, jqSearchAll, jqWeeklyReport, JQ_RUBRICS, jqRubricPrompt, jqGame2Questions, jqGradeQuestion, jqAnswerText, jqWrongCause, jqRecordAttempt, jqMastery, jqMigrateProfiles, jqOfflinePack, jqDictationSets, JQ_TRANSITION, jqFeedbackText };

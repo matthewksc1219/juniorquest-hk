@@ -25,7 +25,7 @@ body.soft .hero{background:#5b7a6e}body.contrast .hero{background:#000;color:#ff
 .subj .ic{display:inline-flex;width:44px;height:44px;border-radius:12px;background:var(--c);color:#fff;align-items:center;justify-content:center;font-size:1.3rem;font-weight:800}
 .subj b{font-size:1.12rem}.muted{color:var(--muted)}.small{font-size:.88rem}
 .tabs{display:flex;gap:.45rem;flex-wrap:wrap;margin:.8rem 0}
-.chip{min-height:48px}
+.chip{min-height:56px}
 input,select,textarea{font-size:1rem;padding:.65rem;border:2px solid var(--border);border-radius:12px;background:var(--surface);color:var(--text);width:100%}
 label{font-weight:600;display:block;margin:.6rem 0 .25rem}
 .row{display:flex;gap:.6rem;flex-wrap:wrap;align-items:center}.row>*{flex:0 1 auto}
@@ -68,3 +68,11 @@ canvas#qrCanvas{max-width:220px;width:100%;height:auto;border:2px solid var(--bo
 pre{font-family:inherit;background:var(--surface);border:2px solid var(--border);border-radius:12px;padding:.8rem;overflow-wrap:anywhere}
 input[type=date]{min-height:56px}
 @media print{canvas#qrCanvas{border:none}}
+
+/* v1.2 */
+.skip{position:absolute;left:-9999px;top:0;background:#111827;color:#fff;padding:.8rem 1.2rem;z-index:100;border-radius:0 0 12px 0}
+.skip:focus{left:0}
+.diagram{margin:.8rem 0}.diagram figcaption{margin-bottom:.4rem}
+select{min-height:56px}
+.q select{margin-top:.3rem}
+@media(max-width:480px){.diagram svg text{font-size:15px}}

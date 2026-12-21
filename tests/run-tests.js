@@ -1,5 +1,6 @@
 const assert=require("assert");
-const data=require("../data.js");
+const data=require("../data-core.js");
+data.questions=data.subjects.flatMap(s=>require("../data/q-"+s.id+".js"));
 const L=require("../logic.js");
 let pass=0,fail=0;
 function ok(name,fn){try{fn();pass++;}catch(e){fail++;console.log("FAIL",name,e.message);}}
@@ -9,10 +10,16 @@ ok("each subject 3 grades x 3 notes",()=>data.subjects.forEach(s=>{assert.equal(
 ok("153 notes total",()=>assert.equal(data.subjects.reduce((a,s)=>a+s.grades.flat().length,0),153));
 ok("notes have points/example/mistake/memory/vocab",()=>data.subjects.forEach(s=>s.grades.flat().forEach(n=>{
   assert.ok(n.points.length>=2&&n.example&&n.mistake&&n.memory&&n.vocab.length>=3,n.title);})));
-ok("612 questions",()=>assert.equal(data.questions.length,612));
-ok("question answers valid",()=>data.questions.forEach(q=>{assert.ok(q.options.length===4);assert.ok(q.answer>=0&&q.answer<4);assert.equal(new Set(q.options).size,4,q.q);}));
+ok("1224 questions",()=>assert.equal(data.questions.length,1224));
+ok("question answers valid",()=>data.questions.forEach(q=>{
+  if(q.options){assert.equal(q.options.length,4,q.id);assert.ok(q.answer>=0&&q.answer<4);assert.equal(new Set(q.options).size,4,q.q);}
+  else if(q.kind==="fill")assert.ok(q.answerText,q.id);
+  else if(q.kind==="match")assert.equal(q.pairs.length,3,q.id);
+  else if(q.kind==="order")assert.ok(q.items.length>=2,q.id);
+  else if(q.kind==="short")assert.ok(q.keywords.length>=2,q.id);
+  else assert.fail("unknown kind "+q.kind);}));
 ok("each subject has questions each grade",()=>{data.subjects.forEach(s=>{[1,2,3].forEach(g=>{
-  assert.ok(data.questions.filter(q=>q.subject===s.id&&q.grade===g).length>=12,s.id+g);});});});
+  assert.ok(data.questions.filter(q=>q.subject===s.id&&q.grade===g).length>=24,s.id+g);});});});
 ok("17 games, 5 engine types used",()=>{assert.equal(data.subjects.filter(s=>s.game).length,17);
   assert.deepEqual([...new Set(data.subjects.map(s=>s.game.type))].sort(),["classify","match","order","scenario","sim"]);});
 ok("game data valid",()=>data.subjects.forEach(s=>{const g=s.game;assert.ok(g.name&&g.how);
@@ -30,7 +37,7 @@ ok("dictation compare",()=>{const r=L.jqCompareDictation("學習","學 習".repl
 ok("worksheet generation",()=>{const ws=L.jqMakeWorksheet(data.questions,"math",1,10,0,()=>0.5);
   assert.equal(ws.length,10);assert.ok(ws.every(q=>q.subject==="math"&&q.grade===1));});
 ok("worksheet grading",()=>{const ws=L.jqMakeWorksheet(data.questions,"chi",0,5,0,()=>0.3);
-  const r=L.jqGradeWorksheet(ws,ws.map(q=>q.answer));assert.equal(r.correct,5);});
+  const r=L.jqGradeWorksheet(ws,ws.map(q=>q.kind==="fill"?q.answerText:q.kind==="match"?Object.fromEntries(q.pairs.map((p,i)=>[i,p[1]])):q.kind==="order"?Object.fromEntries(q.items.map((_,i)=>[i,i+1])):q.kind==="short"?q.keywords.join(" "):q.answer));assert.equal(r.correct,5);});
 ok("review dates 1/3/7",()=>assert.deepEqual(L.jqReviewDates("2026-12-21T00:00:00Z"),["2026-12-22","2026-12-24","2026-12-28"]));
 ok("progress",()=>{assert.equal(L.jqProgress(1,4),25);assert.equal(L.jqProgress(0,0),0);});
 ok("match check",()=>assert.deepEqual(L.jqCheckMatch([["a","1"],["b","2"]],{0:"1",1:"x"}).map(r=>r.ok),[true,false]));
@@ -53,7 +60,7 @@ ok("i18n keys aligned x3",()=>{const a=Object.keys(L.JQ_I18N["zh-Hant"]).sort();
 ok("subject names trilingual",()=>data.subjects.forEach(s=>["zh-Hant","zh-Hans","en"].forEach(l=>assert.ok(s.name[l]))));
 ok("subject colors distinct",()=>assert.equal(new Set(data.subjects.map(s=>s.color)).size,17));
 
-ok("v1.1 version",()=>assert.equal(data.version,"1.1.0"));
+ok("v1.2 version",()=>assert.equal(data.version,"1.2.0"));
 ok("17 second games",()=>data.subjects.forEach(s=>assert.ok(s.game2&&s.game2.name&&s.game2.how,s.id)));
 ok("note summaries hans+en 153",()=>{let n=0;data.subjects.forEach(s=>s.grades.flat().forEach(x=>{assert.ok(x.summary&&x.summary["zh-Hans"]&&x.summary.en,x.id);n++;}));assert.equal(n,153);});
 ok("resources per subject per grade >=3",()=>{data.subjects.forEach(s=>{[1,2,3].forEach(g=>{
@@ -76,5 +83,48 @@ ok("rubrics + prompt no score",()=>{["chi","eng","sci","general"].forEach(k=>ass
   assert.ok(L.jqRubricPrompt("chi","測試").includes("唔好俾分數"));});
 ok("game2 questions by grade",()=>{[1,2,3].forEach(g=>{const qs=L.jqGame2Questions(data.questions,"sci",g,6,42);
   assert.equal(qs.length,6);assert.ok(qs.every(q=>q.subject==="sci"&&q.grade===g));});});
+
+ok("v1.2 kinds per subject-grade",()=>{data.subjects.forEach(s=>{[1,2,3].forEach(g=>{
+  const qs=data.questions.filter(q=>q.subject===s.id&&q.grade===g);
+  ["mc","fill","match","order","short","scenario"].forEach(k=>assert.ok(qs.some(q=>q.kind===k),s.id+g+k));});});});
+ok("grade fill/match/order/short/scenario",()=>{
+  assert.ok(L.jqGradeQuestion({kind:"fill",answerText:"比喻",accept:["比喻"]}," 比喻 ").ok);
+  assert.ok(!L.jqGradeQuestion({kind:"fill",answerText:"比喻",accept:["比喻"]},"擬人").ok);
+  const m={kind:"match",pairs:[["a","1"],["b","2"]]};assert.equal(L.jqGradeQuestion(m,{0:"1",1:"x"}).partial,1);
+  assert.ok(L.jqGradeQuestion(m,{0:"1",1:"2"}).ok);
+  const o={kind:"order",items:["a","b","c"]};assert.ok(L.jqGradeQuestion(o,{0:1,1:2,2:3}).ok);
+  assert.ok(!L.jqGradeQuestion(o,{0:2,1:1,2:3}).ok);
+  const sh={kind:"short",keywords:["環保","回收","責任","源頭"]};
+  assert.ok(L.jqGradeQuestion(sh,"環保要回收").ok);assert.ok(!L.jqGradeQuestion(sh,"環保").ok);
+  assert.ok(L.jqGradeQuestion(sh,"環保回收").note.includes("唔係 AI"));});
+ok("answer text all kinds",()=>data.questions.forEach(q=>assert.ok(L.jqAnswerText(q).length>0,q.id)));
+ok("mastery + wrong cause",()=>{let a={};
+  a=L.jqRecordAttempt(a,{subject:"math",topic:"方程",kind:"order"},false);
+  a=L.jqRecordAttempt(a,{subject:"math",topic:"方程",kind:"mc"},true);
+  const rows=L.jqMastery(a,data.subjects,{});
+  const math=rows.find(r=>r.subject==="math");assert.equal(math.status,"練習中");
+  assert.equal(math.weak[0].cause,"步驟次序未清");assert.ok(math.next.includes("方程"));
+  assert.equal(rows.find(r=>r.subject==="chi").status,"未開始");});
+ok("profile migration",()=>{const p=L.jqMigrateProfiles({stars:9,lang:"en"});
+  assert.equal(p.active,"p1");assert.equal(p.profiles.p1.state.stars,9);
+  assert.equal(L.jqMigrateProfiles(null).profiles.p1.name,"學生 1");});
+ok("offline pack per subject",()=>data.subjects.forEach(s=>{
+  const pack=L.jqOfflinePack(s,data.questions.filter(q=>q.subject===s.id));
+  assert.ok(pack.bytes>5000&&pack.bytes<80000,s.id+" "+pack.bytes);
+  assert.ok(pack.text.includes("首次開啟需要網絡")&&pack.text.includes("答案")); }));
+ok("dictation sets 9 per subject",()=>data.subjects.forEach(s=>{
+  const sets=L.jqDictationSets(s);assert.equal(sets.length,9);
+  assert.deepEqual([...new Set(sets.map(x=>x.grade))],[1,2,3]);
+  sets.forEach(x=>assert.ok(x.words.length>=3));}));
+ok("transition no guarantee",()=>{assert.ok(L.JQ_TRANSITION.checklist.length>=6);
+  assert.ok(L.JQ_TRANSITION.interests.length>=6);});
+ok("feedback local text",()=>{const t=L.jqFeedbackText("數學","方程","內容錯誤","第2點");
+  assert.ok(t.includes("唔會自動傳送")&&t.includes("方程"));});
+ok("lazy split files",()=>{const fs=require("fs");
+  assert.ok(!fs.existsSync(__dirname+"/../data.js"));
+  assert.ok(fs.existsSync(__dirname+"/../data-core.js"));
+  data.subjects.forEach(s=>assert.ok(fs.existsSync(__dirname+"/../data/q-"+s.id+".js"),s.id));
+  const core=fs.readFileSync(__dirname+"/../data-core.js","utf8");
+  assert.ok(core.length<200000,"core lazy size "+core.length);});
 console.log(`Node tests: ${pass} passed, ${fail} failed`);
 process.exit(fail?1:0);

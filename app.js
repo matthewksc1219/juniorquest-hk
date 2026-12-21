@@ -1,9 +1,27 @@
 "use strict";
 const $=s=>document.querySelector(s), $$=s=>[...document.querySelectorAll(s)];
 const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
-let S; try{S=JSON.parse(localStorage.getItem("jq_state")||"{}")}catch(e){S={}}
-S=Object.assign({lang:"zh-Hant",mode:"general",grade:1,mood:"",stars:0,favs:[],done:{},review:[],settings:{},apiKeys:[],gameDone:{},sheetDone:0,planner:{date:"",subjects:[]},cards:{},activity:[],game2Done:{}},S);
-const save=()=>localStorage.setItem("jq_state",JSON.stringify(S));
+// ---- v1.2 多學生本機檔案（舊 jq_state 自動遷移）----
+let PROFILES; try{PROFILES=JSON.parse(localStorage.getItem("jq_profiles")||"null")}catch(e){PROFILES=null}
+if(!PROFILES||!PROFILES.profiles){
+  let old={}; try{old=JSON.parse(localStorage.getItem("jq_state")||"{}")}catch(e){}
+  PROFILES=(typeof jqMigrateProfiles==="function")?jqMigrateProfiles(old):{active:"p1",profiles:{p1:{name:"學生 1",state:old}}};
+}
+if(!PROFILES.profiles[PROFILES.active])PROFILES.active=Object.keys(PROFILES.profiles)[0];
+let S=PROFILES.profiles[PROFILES.active].state||{};
+S=Object.assign({lang:"zh-Hant",mode:"general",grade:1,mood:"",stars:0,favs:[],done:{},review:[],settings:{},apiKeys:[],gameDone:{},sheetDone:0,planner:{date:"",subjects:[]},cards:{},activity:[],game2Done:{},attempts:{},transitionDone:{},mockDone:0},S);
+PROFILES.profiles[PROFILES.active].state=S;
+const save=()=>{PROFILES.profiles[PROFILES.active].state=S;localStorage.setItem("jq_profiles",JSON.stringify(PROFILES));localStorage.setItem("jq_state",JSON.stringify(S));};
+save();
+// ---- v1.2 題庫懶載入（逐科）----
+const qLoaded={};
+function loadQuestions(subId){
+  if(window.JQ_QUESTIONS&&JQ_QUESTIONS[subId])return Promise.resolve(JQ_QUESTIONS[subId]);
+  if(qLoaded[subId])return qLoaded[subId];
+  qLoaded[subId]=new Promise((res,rej)=>{const sc=document.createElement("script");sc.src="data/q-"+subId+".js";
+    sc.onload=()=>res(JQ_QUESTIONS[subId]||[]);sc.onerror=()=>{delete qLoaded[subId];rej(new Error("load"))};document.head.appendChild(sc);});
+  return qLoaded[subId];
+}
 const t=k=>(JQ_I18N[S.lang]&&JQ_I18N[S.lang][k])||JQ_I18N["zh-Hant"][k]||k;
 const subj=id=>JQ_DATA.subjects.find(s=>s.id===id);
 const subjName=s=>s.name[S.lang]||s.name["zh-Hant"];
@@ -71,7 +89,8 @@ function viewHome(){
   <p>⭐ ${t("stars")}：<b>${S.stars}</b> · ${t("noAds")} · ${t("offline")}</p>
   <div class="row"><button class="primary" data-go="#/games">🎲 ${t("games")}</button>
   <button data-go="#/support">♥ ${t("support")}</button><button data-go="#/ai">✦ ${t("ai")}</button></div>
-  <div class="row"><button data-go="#/planner">🗓 ${t("planner")}</button><button data-go="#/flashcards">🃏 ${t("flashcards")}</button><button data-go="#/search">🔎 ${t("searchAll")}</button><button data-go="#/teacher">🧑‍🏫 ${t("teacher")}</button></div></section>
+  <div class="row"><button data-go="#/planner">🗓 ${t("planner")}</button><button data-go="#/flashcards">🃏 ${t("flashcards")}</button><button data-go="#/search">🔎 ${t("searchAll")}</button><button data-go="#/teacher">🧑‍🏫 ${t("teacher")}</button></div>
+  <div class="row"><button data-go="#/mastery">🗺 ${t("mastery")}</button><button data-go="#/transition">🎒 ${t("transition")}</button><button data-go="#/guide">📖 ${t("guide")}</button><button data-go="#/feedback">✏️ ${t("feedback")}</button></div></section>
   <div class="card hide-focus"><h2>${t("mood")}</h2><div class="row" role="group" aria-label="mood">
   ${[["good","moodGood"],["ok","moodOk"],["tired","moodTired"]].map(([v,k])=>`<button data-mood="${v}" aria-pressed="${S.mood===v}">${t(k)}</button>`).join("")}</div>
   <p class="small muted">心情會調節建議題量：而家建議一次做 ${moodCount()} 題。隨時可以休息，唔會扣星。</p></div>
@@ -88,13 +107,13 @@ function subjectHeader(s,tab){
   return `<div class="card" style="border-top:10px solid ${s.color}"><h1><span aria-hidden="true">${esc(s.icon)}</span> ${esc(subjName(s))}</h1>
   ${s.elective?`<p class="muted">${t("elective")}</p>`:""}
   <div class="row" role="group" aria-label="${t("grade")}">${[1,2,3].map(g=>`<button data-grade="${g}" aria-pressed="${S.grade===g}">S${g}</button>`).join("")}
-  <button data-go="#/games">🎲 ${esc(s.game.name)}</button><button data-go="#/home">← ${t("home")}</button></div>
+  <button data-go="#/games">🎲 ${esc(s.game.name)}</button><button data-go="#/mock/${s.id}">📝 ${t("mock")}</button><button data-go="#/home">← ${t("home")}</button></div>
   <div class="tabs" role="tablist">${tabs.map(([id,k])=>`<button class="chip" role="tab" aria-selected="${tab===id}" aria-pressed="${tab===id}" data-go="#/subject/${s.id}/${id}">${t(k)}</button>`).join("")}</div></div>`;
 }
 function kwBold(text,vocab){ let out=esc(text); (vocab||[]).forEach(v=>{ out=out.split(esc(v)).join(`<span class="kw">${esc(v)}</span>`); }); return out; }
 function viewNotes(s){
   const topics=s.grades[S.grade-1];
-  return subjectHeader(s,"notes")+`<label>${t("search")}<input id="noteSearch" type="search" placeholder="${t("search")}"></label>
+  return subjectHeader(s,"notes")+diagramHTML(s)+`<label>${t("search")}<input id="noteSearch" type="search" placeholder="${t("search")}"></label>
   <div id="noteList">${topics.map(tp=>`<article class="card note" data-search="${esc(tp.title+tp.points.join()+tp.vocab.join())}">
     <h2>${esc(tp.title)} <span class="small muted">S${S.grade}</span></h2>
     ${tp.points.map(p=>`<p tabindex="0">• ${kwBold(p,tp.vocab)}</p>`).join("")}
@@ -105,7 +124,8 @@ function viewNotes(s){
     ${S.lang!=="zh-Hant"&&tp.summary?`<p class="feedback"><b>${t("summary")}：</b>${esc(tp.summary[S.lang]||"")}</p>`:""}
     <div class="row"><button data-read="${esc(tp.title+"。"+tp.points.join("。"))}">🔊 ${t("read")}</button>
     <button data-stop="1">${t("stop")}</button>
-    <button data-fav="${tp.id}" aria-pressed="${S.favs.includes(tp.id)}">♥ ${t("fav")}</button></div></article>`).join("")}</div>`;
+    <button data-fav="${tp.id}" aria-pressed="${S.favs.includes(tp.id)}">♥ ${t("fav")}</button>
+    <button data-feedback="${esc(tp.title)}">✏️ ${t("feedback")}</button></div></article>`).join("")}</div>`;
 }
 function viewChecklist(s){
   const items=s.grades[S.grade-1].flatMap(tp=>tp.points.map(p=>({id:tp.id+"|"+p,label:tp.title+"："+p})));
@@ -126,25 +146,57 @@ function viewWorksheet(s){
   <button id="wsPrint">${t("worksheetPrint")}</button><button id="wsAnsPrint">${t("answerPrint")}</button></div></div>
   <div id="wsArea"></div>`;
 }
+const KIND_LABEL={mc:"mcQ",fill:"fillQ",match:"matchQ",order:"orderQ",short:"shortQ",scenario:"scenarioQ"};
+function questionHTML(q,i,ans,showAns){
+  const graded=showAns?jqGradeQuestion(q,ans):null;
+  let body="";
+  if(q.options){
+    body=q.options.map((o,oi)=>`<button class="opt ${showAns&&oi===q.answer?"correct":""} ${ans===oi&&oi!==q.answer&&showAns?"wrong":""}" data-q="${i}" data-o="${oi}" aria-pressed="${ans===oi}">${"ABCD"[oi]}. ${esc(o)}</button>`).join("");
+  }else if(q.kind==="fill"){
+    body=`<label>答案<input data-fill="${i}" value="${esc(ans||"")}" autocomplete="off" placeholder="填一個詞"></label>`;
+  }else if(q.kind==="match"){
+    const rights=jqShuffle(q.pairs.map(x=>x[1]),jqSeededRandom(i+11));
+    body=q.pairs.map((pr,pi)=>`<label>${esc(pr[0])} → <select data-match="${i}" data-pi="${pi}"><option value="">揀配對…</option>${rights.map(r=>`<option ${ans&&ans[pi]===r?"selected":""}>${esc(r)}</option>`).join("")}</select></label>`).join("");
+  }else if(q.kind==="order"){
+    const shuffled=jqShuffle(q.items.map((x,xi)=>({x,xi})),jqSeededRandom(i+23));
+    body=shuffled.map(({x,xi})=>`<label>${esc(x)}<select data-order="${i}" data-xi="${xi}" aria-label="呢項係第幾"><option value="">第幾？</option>${q.items.map((_,n)=>`<option value="${n+1}" ${ans&&+ans[xi]===n+1?"selected":""}>第 ${n+1}</option>`).join("")}</select></label>`).join("");
+  }else if(q.kind==="short"){
+    body=`<label>你嘅答案（本機關鍵詞檢查，唔係 AI 評分）<textarea data-short="${i}" rows="3" placeholder="用自己說話寫，提到重點詞彙">${esc(ans||"")}</textarea></label>`;
+  }
+  return `<div class="q"><p><b>${i+1}. [S${q.grade}・${esc(q.topic)}・${t(KIND_LABEL[q.kind]||"mcQ")}]</b> ${esc(q.q)}</p>${body}
+  ${showAns?`<p class="feedback">${graded.ok?"✓ "+t("wellDone"):"💡 "+t("tryAgain")}${graded.total>1?`（啱 ${graded.partial}/${graded.total} 部分）`:""}<br>參考答案：${esc(jqAnswerText(q))}<br>${esc(q.explain)}</p>`
+  :`<div class="row no-print"><button data-hint="${i}">💡 ${t("hint")}</button><span id="hint-${i}" class="small muted"></span></div>`}</div>`;
+}
+function bindQuestions(areaId,list,ansObj){
+  const root=document.querySelector(areaId); if(!root)return;
+  root.querySelectorAll("[data-q]").forEach(b=>b.onclick=()=>{ansObj[b.dataset.q]=+b.dataset.o;
+    root.querySelectorAll(`[data-q="${b.dataset.q}"]`).forEach(x=>x.setAttribute("aria-pressed",x===b));});
+  root.querySelectorAll("[data-fill]").forEach(inp=>inp.oninput=()=>{ansObj[inp.dataset.fill]=inp.value;});
+  root.querySelectorAll("[data-short]").forEach(inp=>inp.oninput=()=>{ansObj[inp.dataset.short]=inp.value;});
+  root.querySelectorAll("[data-match]").forEach(sel=>sel.onchange=()=>{const i=sel.dataset.match;ansObj[i]=ansObj[i]||{};ansObj[i][sel.dataset.pi]=sel.value;});
+  root.querySelectorAll("[data-order]").forEach(sel=>sel.onchange=()=>{const i=sel.dataset.order;ansObj[i]=ansObj[i]||{};ansObj[i][sel.dataset.xi]=+sel.value;});
+  root.querySelectorAll("[data-hint]").forEach(b=>b.onclick=()=>{const q=list[+b.dataset.hint];const el=root.querySelector("#hint-"+b.dataset.hint);
+    const lvl=+(el.dataset.lvl||0)+1; el.dataset.lvl=lvl;
+    el.textContent=lvl===1?`${t("hint1")}：諗下「${q.topic}」嘅重點。`:lvl===2?`${t("hint2")}：${q.explain}`:`${t("hint3")}：參考答案係 ${jqAnswerText(q)}`;});
+}
+function recordSheetAttempts(list,ansObj){
+  list.forEach((q,i)=>{const ok=jqGradeQuestion(q,ansObj[i]).ok;S.attempts=jqRecordAttempt(S.attempts||{},q,ok);});
+}
 function renderSheet(s,showAns){
-  const area=$("#wsArea"); if(!sheet){area.innerHTML="";return;}
+  const area=$("#wsArea"); if(!sheet||!area){if(area)area.innerHTML="";return;}
   area.innerHTML=`<div class="card"><h2>${esc(subjName(s))} ${t("worksheet")}${showAns?"（答案紙）":""}</h2>
-  ${sheet.map((q,i)=>`<div class="q"><p><b>${i+1}. [S${q.grade}・${esc(q.topic)}]</b> ${esc(q.q)}</p>
-    ${q.options.map((o,oi)=>`<button class="opt ${showAns&&oi===q.answer?"correct":""} ${sheetAns[i]===oi&&oi!==q.answer&&showAns?"wrong":""}" data-q="${i}" data-o="${oi}" aria-pressed="${sheetAns[i]===oi}">${"ABCD"[oi]}. ${esc(o)}</button>`).join("")}
-    ${showAns?`<p class="feedback">${sheetAns[i]===q.answer?"✓ "+t("wellDone"):"💡 "+t("tryAgain")} ${esc(q.explain)}</p>`:`<div class="row"><button data-hint="${i}">💡 ${t("hint")}</button><span id="hint-${i}" class="small muted"></span></div>`}
-  </div>`).join("")}
+  ${sheet.map((q,i)=>questionHTML(q,i,sheetAns[i],showAns)).join("")}
   ${showAns?"":`<div class="row no-print"><button class="primary" id="wsSubmit">${t("submit")}</button><button data-go="#/calm">${t("rest")}</button></div>`}
   <div id="wsResult"></div></div>`;
-  $$("#wsArea [data-q]").forEach(b=>b.onclick=()=>{sheetAns[b.dataset.q]=+b.dataset.o;renderSheet(s,false);});
-  $$("#wsArea [data-hint]").forEach(b=>b.onclick=()=>{const q=sheet[+b.dataset.hint];const el=$("#hint-"+b.dataset.hint);
-    const lvl=+(el.dataset.lvl||0)+1; el.dataset.lvl=lvl;
-    el.textContent=lvl===1?`${t("hint1")}：諗下「${q.topic}」嘅重點。`:lvl===2?`${t("hint2")}：${q.explain}`:`${t("hint3")}：正確答案係 ${"ABCD"[q.answer]}，因為 ${q.explain}`;});
+  bindQuestions("#wsArea",sheet,sheetAns);
   const sub=$("#wsSubmit"); if(sub)sub.onclick=()=>{
     const ans=sheet.map((_,i)=>sheetAns[i]); const r=jqGradeWorksheet(sheet,ans);
+    recordSheetAttempts(sheet,sheetAns);
     sheet.forEach((q,i)=>{ if(!r.detail[i].ok)addReview(`${subjName(s)}・${q.topic}`); });
     S.sheetDone++; addStars(r.correct); save(); logActivity("worksheet",subjName(s));
     renderSheet(s,true);
-    $("#wsResult").innerHTML=`<p class="feedback">⭐ ${t("wellDone")} 答啱 ${r.correct}/${r.total}，加 ${r.correct} 粒星（只升不跌）。答錯嘅已加入 1/3/7 日重溫清單，唔係標籤，係幫你記得。${t("scoreNote")}</p>`;
+    $("#wsResult").innerHTML=`<p class="feedback">⭐ ${t("wellDone")} 答啱 ${r.correct}/${r.total}，加 ${r.correct} 粒星（只升不跌）。答錯嘅已加入 1/3/7 日重溫清單同掌握度地圖，唔係標籤，係幫你記得。${t("scoreNote")}</p>
+    <div class="row no-print"><button data-go="#/mastery">🗺 ${t("mastery")}</button></div>`; bindHome();
   };
   bindHome();
 }
@@ -159,7 +211,10 @@ function viewResources(s){
 let dictWords=[],dictIdx=0;
 function viewDictation(s){
   const vocab=s.grades[S.grade-1].flatMap(tp=>tp.vocab);
-  return subjectHeader(s,"dictation")+`<div class="card"><h2>${t("dictation")} — ${esc(subjName(s))} S${S.grade}</h2>
+  return subjectHeader(s,"dictation")+`<div class="card"><h2>📚 ${t("wordSets")} — ${esc(subjName(s))}</h2>
+  <p class="small muted">揀一組即刻載入下面默書範圍，唔使自己貼。S1–S3 每課一組。</p>
+  ${[1,2,3].map(g=>`<h3>S${g}</h3><div class="row">${jqDictationSets(s).filter(x=>x.grade===g).map(x=>`<button data-dictset="${esc(x.words.join("，"))}">${esc(x.title)}（${x.words.length} 詞）</button>`).join("")}</div>`).join("")}</div>
+  <div class="card"><h2>${t("dictation")} — ${esc(subjName(s))} S${S.grade}</h2>
   <p class="small muted">${t("wordBank")}：${vocab.map(esc).join("、")}</p>
   <label>${t("dictPaste")}<textarea id="dictText" rows="4" placeholder="例如：${esc(vocab.slice(0,4).join("，"))}"></textarea></label>
   <div class="row"><button id="dictUseVocab">用本課詞彙</button>
@@ -347,9 +402,12 @@ function viewSettings(){
   <h2>${t("fontSize")}</h2><div class="row"><button data-font="normal">標準</button><button data-font="big">${t("bigText")}</button></div></div>
   <div class="card"><h2>♥ ${t("support")}</h2>${senToggles()}</div>
   ${soundCheckHTML()}
+  ${profilesHTML()}
+  ${offlineHTML()}
+  <div class="card"><h2>♿ ${t("a11y")}</h2><p>WCAG 2.2 AA 審核摘要：科目色對比全部 ≥4.5:1、主要按鈕 ≥56px、焦點可見、鍵盤可達、跳至內容連結、減少動畫、四闊度實測唔溢出。詳見倉庫 docs/accessibility-audit-v1.2.md。真機螢幕閱讀器未驗，唔聲稱完美。</p></div>
   <div class="card"><h2>備份</h2><p class="small muted">資料只存裝置。匯出剔除 AI Key。</p>
   <div class="row"><button id="expBtn">${t("export")}</button><label class="btn">${t("import")}<input type="file" id="impFile" accept=".json" hidden></label></div>
-  <p class="small muted">${t("version")} 1.1.0 · ${t("noAds")} · ${t("offline")}</p></div>`;
+  <p class="small muted">${t("version")} 1.2.0 · ${t("noAds")} · ${t("offline")}</p></div>`;
 }
 function viewParent(){
   const doneCount=Object.values(S.done).filter(Boolean).length;
@@ -400,6 +458,7 @@ function bindCommon(){
     const a=document.createElement("a");a.href=URL.createObjectURL(blob);a.download="juniorquest-backup.json";a.click();};
   const wc=$("#weeklyCopy"); if(wc)wc.onclick=()=>{const txt=$("#weeklyText").textContent; if(navigator.clipboard)navigator.clipboard.writeText(txt).then(()=>toast("已複製週報。")); else toast("請長按選取週報文字複製。");};
   const e1=$("#expBtn"); if(e1)e1.onclick=exp; const e2=$("#expBtn2"); if(e2)e2.onclick=exp;
+  bindProfilesOffline();
   const imp=$("#impFile"); if(imp)imp.onchange=()=>{const f=imp.files[0];if(!f)return;f.text().then(txt=>{
     try{const data=jqStripKeys(JSON.parse(txt));const keys=S.apiKeys;S=Object.assign(S,data);S.apiKeys=keys;save();applySettings();render();toast("匯入完成（Key 保留本機原有）。");}
     catch(e){toast("匯入失敗：檔案格式唔啱。");}});};
@@ -411,17 +470,20 @@ function bindSubject(s,tab){
       $$("#noteList .note").forEach(n=>n.style.display=!q||n.dataset.search.includes(q)?"":"none");};
     $$("[data-read]").forEach(b=>b.onclick=()=>speak(b.dataset.read,s.id==="eng"?"en-US":s.id==="pth"?"zh-TW":"zh-HK"));
     $$("[data-stop]").forEach(b=>b.onclick=stopSpeak);
+    $$("[data-feedback]").forEach(b=>b.onclick=()=>{sessionStorage.setItem("jq_fb",JSON.stringify({subject:s.id,note:b.dataset.feedback}));nav("#/feedback");});
     $$("[data-fav]").forEach(b=>b.onclick=()=>{const id=b.dataset.fav;
       S.favs=S.favs.includes(id)?S.favs.filter(x=>x!==id):[...S.favs,id];save();b.setAttribute("aria-pressed",S.favs.includes(id));});
   }
   if(tab==="checklist")$$("[data-check]").forEach(c=>c.onchange=()=>{S.done[c.dataset.check]=c.checked;save();render();});
   if(tab==="worksheet"){
-    $("#wsGen").onclick=()=>{sheet=jqMakeWorksheet(JQ_DATA.questions,s.id,+$("#wsGrade").value,+$("#wsCount").value,+$("#wsDiff").value);
-      sheetAns={};renderSheet(s,false);toast(`已生成 ${sheet.length} 題，慢慢做。`);};
+    $("#wsGen").onclick=async()=>{toast("載入題庫中…");try{const qs=await loadQuestions(s.id);
+      sheet=jqMakeWorksheet(qs,s.id,+$("#wsGrade").value,+$("#wsCount").value,+$("#wsDiff").value);
+      sheetAns={};renderSheet(s,false);toast(`已生成 ${sheet.length} 題（混合題型），慢慢做。`);}catch(e){toast("題庫載入唔到，請檢查網絡再試。");}};
     $("#wsPrint").onclick=()=>{if(!sheet){toast("先生成工作紙。");return;}renderSheet(s,false);window.print();};
     $("#wsAnsPrint").onclick=()=>{if(!sheet){toast("先生成工作紙。");return;}renderSheet(s,true);window.print();};
   }
   if(tab==="dictation"){
+    $$("[data-dictset]").forEach(b=>b.onclick=()=>{$("#dictText").value=b.dataset.dictset;toast("已載入詞庫，撳開始默書。");$("#dictText").focus();});
     $("#dictUseVocab").onclick=()=>{$("#dictText").value=s.grades[S.grade-1].flatMap(tp=>tp.vocab).join("，");};
     $("#dictStart").onclick=()=>{dictWords=jqSplitDictation($("#dictText").value);
       if(!dictWords.length){toast("先貼上默書範圍，或用本課詞彙。");return;} dictIdx=0;renderDict(s);};
@@ -495,6 +557,11 @@ function render(){
   else if(parts[0]==="search"){ app.innerHTML=viewSearch(); bindSearch(); }
   else if(parts[0]==="teacher"){ app.innerHTML=viewTeacher(); bindTeacher(); }
   else if(parts[0]==="play2"&&subj(parts[1])){ const s=subj(parts[1]); app.innerHTML=viewPlay2(s); bindPlay2(s); }
+  else if(parts[0]==="mastery"){ app.innerHTML=viewMastery(); bindCommon(); }
+  else if(parts[0]==="mock"&&subj(parts[1])){ const s=subj(parts[1]); app.innerHTML=viewMock(s); bindMock(s); }
+  else if(parts[0]==="transition"){ app.innerHTML=viewTransition(); bindTransition(); }
+  else if(parts[0]==="guide"){ app.innerHTML=viewGuide(); bindCommon(); }
+  else if(parts[0]==="feedback"){ app.innerHTML=viewFeedback(); bindFeedback(); }
   else { app.innerHTML=viewHome(); bindCommon(); }
   document.title=t("app")+" JuniorQuest HK";
   if(S.settings.restReminder&&!sessionStorage.getItem("jq_rest_shown")){sessionStorage.setItem("jq_rest_shown","1");
@@ -511,7 +578,7 @@ if(location.search.includes("selftest")){
   const out=[];const ok=(n,c)=>out.push((c?"PASS ":"FAIL ")+n);
   ok("subjects17",JQ_DATA.subjects.length===17);
   ok("notes153",JQ_DATA.subjects.every(s=>s.grades.length===3&&s.grades.every(g=>g.length===3)));
-  ok("questions612",JQ_DATA.questions.length===612);
+  ok("lazyQuestions",!JQ_DATA.questions||JQ_DATA.questions.length===0);
   ok("games17",JQ_DATA.subjects.every(s=>s.game&&s.game.name));
   ok("overflow",document.documentElement.scrollWidth<=window.innerWidth+1);
   ok("i18nKeys",Object.keys(JQ_I18N["zh-Hant"]).length===Object.keys(JQ_I18N.en).length);
@@ -612,10 +679,11 @@ function bindTeacher(){ bindCommon();
     drawQR(link);
     $("#tcCopy").onclick=()=>{ if(navigator.clipboard)navigator.clipboard.writeText(code).then(()=>toast("已複製派卷碼。")); else toast(code); };
   };
-  const go=()=>{ const p=jqParseTeacherCode($("#tcEnter").value);
+  const go=async()=>{ const p=jqParseTeacherCode($("#tcEnter").value);
     if(!p){$("#tcArea").innerHTML=`<p class="feedback">派卷碼唔正確，請核對再入，唔緊要。</p>`;return;}
     const s=JQ_DATA.subjects[p.subIdx];
-    sheet=jqShuffle(JQ_DATA.questions.filter(q=>q.subject===s.id&&(p.grade===0||q.grade===p.grade)),jqSeededRandom(p.seed+7)).slice(0,p.count);
+    const qs=await loadQuestions(s.id);
+    sheet=jqShuffle(qs.filter(q=>q.subject===s.id&&(p.grade===0||q.grade===p.grade)),jqSeededRandom(p.seed+7)).slice(0,p.count);
     sheetAns={}; $("#tcArea").innerHTML=`<div id="wsArea"></div>`; renderSheet(s,false);
     toast("已載入 "+subjName(s)+" 工作紙 "+sheet.length+" 題。"); };
   $("#tcGo").onclick=go;
@@ -624,8 +692,10 @@ function bindTeacher(){ bindCommon();
 }
 function viewPlay2(s){
   const grade=S.grade||1;
+  if(!window.JQ_QUESTIONS||!JQ_QUESTIONS[s.id])
+    return `<div class="card game-area"><h1>🎲 ${esc(s.game2?s.game2.name:"")}</h1><p>載入題庫中…（逐科懶載入，慳流量）</p></div>`;
   if(!game2State||game2State.sub!==s.id||game2State.grade!==grade)
-    game2State={sub:s.id,grade,qs:jqGame2Questions(JQ_DATA.questions,s.id,grade,grade===1?5:grade===2?6:8,1000+grade),idx:0,correct:0,answered:false};
+    game2State={sub:s.id,grade,qs:jqGame2Questions(JQ_QUESTIONS[s.id],s.id,grade,grade===1?5:grade===2?6:8,1000+grade),idx:0,correct:0,answered:false};
   const g=game2State, q=g.qs[g.idx];
   const head=`<div class="card game-area" style="border-top:10px solid ${s.color}"><h1>🎲 ${esc(s.game2?s.game2.name:subjName(s)+"挑戰站")}</h1>
   <p><b>${esc(subjName(s))}</b> · 難度 S${grade} · ${t("timerOff")} · 唔扣分唔排名</p>
@@ -639,7 +709,9 @@ function viewPlay2(s){
   <div class="row"><button id="g2Hint">💡 ${t("hint")}</button><span id="g2HintText" class="small muted"></span>
   <button id="g2Skip">${t("skip")}</button></div><div id="g2Fb" aria-live="polite"></div></div>`;
 }
-function bindPlay2(s){ bindCommon(); const g=game2State; if(!g)return;
+function bindPlay2(s){ bindCommon();
+  if(!window.JQ_QUESTIONS||!JQ_QUESTIONS[s.id]){loadQuestions(s.id).then(()=>render()).catch(()=>toast("題庫載入唔到，請檢查網絡。"));return;}
+  const g=game2State; if(!g)return;
   $$("[data-g2grade]").forEach(b=>b.onclick=()=>{S.grade=+b.dataset.g2grade;game2State=null;save();render();});
   const rep=$("#g2Replay"); if(rep)rep.onclick=()=>{game2State=null;render();return;};
   const q=g.qs[g.idx]; if(!q)return;
@@ -647,6 +719,7 @@ function bindPlay2(s){ bindCommon(); const g=game2State; if(!g)return;
     el.textContent=lvl===1?`${t("hint1")}：諗下「${q.topic}」重點。`:lvl===2?`${t("hint2")}：${q.explain}`:`${t("hint3")}：答案係 ${"ABCD"[q.answer]}，${q.explain}`;};
   const skip=$("#g2Skip"); if(skip)skip.onclick=()=>{addReview(`${subjName(s)}・${q.topic}`);g.idx++;render();};
   $$("[data-g2opt]").forEach(b=>b.onclick=()=>{ const ok=+b.dataset.g2opt===q.answer; g.answered=true;
+    S.attempts=jqRecordAttempt(S.attempts||{},q,ok); save();
     if(ok){g.correct++;addStars(1);} else addReview(`${subjName(s)}・${q.topic}`);
     $("#g2Fb").innerHTML=`<p class="feedback">${ok?"✓ "+t("wellDone"):"💡 "+t("tryAgain")} ${esc(q.explain)}</p>
     <div class="row"><button class="primary" id="g2Next">${t("next")}</button><button data-go="#/subject/${s.id}/notes">睇返筆記：${esc(q.topic)}</button></div>`;
@@ -655,4 +728,176 @@ function bindPlay2(s){ bindCommon(); const g=game2State; if(!g)return;
       if(g.idx>=g.qs.length){ S.game2Done=S.game2Done||{}; S.game2Done[s.id]=true; logActivity("game",s.game2?s.game2.name:s.id); save(); }
       render(); };
   });
+}
+
+// ---- v1.2 功能 ----
+function diagramHTML(s){
+  const cols=s.grades.map((notes,gi)=>({g:gi+1,titles:notes.map(n=>n.title)}));
+  const W=720,H=300,cw=220;
+  const boxes=cols.map((c,ci)=>c.titles.map((title,ri)=>{
+    const x=20+ci*(cw+20),y=70+ri*72;
+    const label=title.length>13?title.slice(0,13)+"…":title;
+    return `<rect x="${x}" y="${y}" width="${cw}" height="56" rx="12" fill="${s.color}" opacity="${0.92-ri*0.18}"></rect><text x="${x+cw/2}" y="${y+34}" text-anchor="middle" fill="#ffffff" font-size="17" font-weight="700">${esc(label)}</text>`;
+  }).join("")).join("");
+  const heads=cols.map((c,ci)=>`<text x="${20+ci*(cw+20)+cw/2}" y="42" text-anchor="middle" font-size="20" font-weight="800" fill="currentColor">S${c.g}</text>`).join("");
+  const arrows=[0,1].map(ci=>`<text x="${20+ci*(cw+20)+cw+10}" y="160" text-anchor="middle" font-size="24" fill="currentColor">→</text>`).join("");
+  const textVer=cols.map(c=>`S${c.g}：${c.titles.join("、")}`).join("；");
+  return `<figure class="card diagram"><figcaption><b>🖼 ${t("diagram")} — ${esc(subjName(s))}</b></figcaption>
+  <svg viewBox="0 0 ${W} ${H}" width="100%" role="img" aria-label="${esc(subjName(s))}課題圖解：${esc(textVer)}" style="max-width:720px;height:auto;display:block;margin:0 auto">${heads}${boxes}${arrows}</svg>
+  <p class="small muted">文字版：${esc(textVer)}。由 S1 基礎逐步去到 S3 深化，唔使一次過學晒。</p>
+  <div class="row"><button data-diagram-read="${esc(textVer)}">🔊 ${t("read")}</button></div></figure>`;
+}
+function viewMastery(){
+  const rows=jqMastery(S.attempts||{},JQ_DATA.subjects,S.done);
+  return `<h1>🗺 ${t("mastery")}</h1><p class="muted">唔排名、唔同其他學生比較、唔扣星。狀態只分「未開始／練習中／漸穩」，錯因幫你知下一步溫乜。資料只存裝置（目前檔案：${esc(PROFILES.profiles[PROFILES.active].name)}）。</p>
+  <div class="grid">${rows.map(r=>{const s=subj(r.subject);return `<div class="card" style="border-top:10px solid ${s.color}">
+    <p><span aria-hidden="true">${esc(s.icon)}</span> <b>${esc(subjName(s))}</b> <span class="chip">${r.status}</span></p>
+    <p class="small muted">已練習 ${r.total} 題${r.total?`（答啱 ${r.ok}）`:""}</p>
+    ${r.weak.length?`<p><b>可以多練習：</b></p><ul>${r.weak.map(w=>`<li>${esc(w.topic)} — 錯因：${esc(w.cause)}</li>`).join("")}</ul>`:""}
+    <p><b>下一步：</b>${esc(r.next)}</p>
+    <div class="row"><button data-go="#/subject/${s.id}/notes">${t("notes")}</button><button data-go="#/subject/${s.id}/worksheet">${t("worksheet")}</button><button data-go="#/play/${s.id}">🎲 ${t("play")}</button></div></div>`;}).join("")}</div>`;
+}
+let mockState=null,mockTimer=null;
+function viewMock(s){
+  return subjectHeader(s,"worksheet")+`<div class="card no-print"><h2>📝 ${t("mock")} — ${esc(subjName(s))}</h2>
+  <p class="small muted">預設唔限時；想練考試節奏先揀計時。SEN 可開延時（1.5 倍）同分段休息（暫停計時），時間到唔扣分、唔出失敗畫面。混合題型，交卷先睇解釋。${t("scoreNote")}</p>
+  <div class="row"><label>${t("grade")}<select id="mockGrade"><option value="0">${t("all")}</option>${[1,2,3].map(g=>`<option value="${g}" ${S.grade===g?"selected":""}>S${g}</option>`).join("")}</select></label>
+  <label>${t("questionCount")}<select id="mockCount"><option>10</option><option selected>15</option><option>20</option><option>24</option></select></label>
+  <label>計時<select id="mockMins"><option value="0" selected>唔限時（預設）</option><option value="15">15 分鐘</option><option value="30">30 分鐘</option><option value="45">45 分鐘</option></select></label></div>
+  <div class="switch-row"><input type="checkbox" id="mockExtra"><label for="mockExtra">SEN 延時（計時 ×1.5）</label></div>
+  <div class="switch-row"><input type="checkbox" id="mockRest" checked><label for="mockRest">分段休息（可暫停計時去冷靜小站）</label></div>
+  <div class="row"><button class="primary" id="mockGen">${t("start")}</button><span id="mockClock" role="timer" aria-label="剩餘時間"></span>
+  <button id="mockPause" hidden>⏸ 休息暫停</button></div></div><div id="mockArea"></div>`;
+}
+function bindMock(s){
+  bindCommon(); clearInterval(mockTimer);
+  const renderMock=(showAns)=>{
+    const area=$("#mockArea"); if(!mockState||!area)return;
+    area.innerHTML=`<div class="card"><h2>${esc(subjName(s))} ${t("mock")}${showAns?"（答案同解釋）":""}</h2>
+    ${mockState.list.map((q,i)=>questionHTML(q,i,mockState.ans[i],showAns)).join("")}
+    ${showAns?"":`<div class="row no-print"><button class="primary" id="mockSubmit">${t("submit")}</button><button data-go="#/calm">${t("rest")}</button></div>`}
+    <div id="mockResult"></div></div>`;
+    bindQuestions("#mockArea",mockState.list,mockState.ans);
+    const sub=$("#mockSubmit"); if(sub)sub.onclick=()=>finishMock(s,renderMock);
+    bindHome();
+  };
+  const finishMock=(s2,rm)=>{
+    if(!mockState||mockState.done)return; mockState.done=true; clearInterval(mockTimer);
+    const ans=mockState.list.map((_,i)=>mockState.ans[i]); const r=jqGradeWorksheet(mockState.list,ans);
+    recordSheetAttempts(mockState.list,mockState.ans);
+    mockState.list.forEach((q,i)=>{if(!r.detail[i].ok)addReview(`${subjName(s2)}・${q.topic}`);});
+    S.mockDone=(S.mockDone||0)+1; addStars(r.correct); save(); logActivity("worksheet","模擬卷 "+subjName(s2));
+    rm(true);
+    const el=$("#mockResult"); if(el)el.innerHTML=`<p class="feedback">⭐ 完成模擬卷：答啱 ${r.correct}/${r.total}，加 ${r.correct} 粒星（只升不跌）。答錯已入 1/3/7 日重溫同掌握度地圖。${t("scoreNote")}</p>
+    <div class="row no-print"><button data-go="#/mastery">🗺 ${t("mastery")}</button><button data-go="#/calm">🌿 ${t("calm")}</button></div>`;
+    bindHome();
+  };
+  $("#mockGen").onclick=async()=>{
+    toast("載入題庫中…");
+    try{const qs=await loadQuestions(s.id);
+      mockState={list:jqMakeWorksheet(qs,s.id,+$("#mockGrade").value,+$("#mockCount").value,0),ans:{},done:false,paused:false};
+      renderMock(false);
+      let mins=+$("#mockMins").value; if(mins&&$("#mockExtra").checked)mins=Math.round(mins*1.5);
+      const clock=$("#mockClock"),pauseBtn=$("#mockPause");
+      clearInterval(mockTimer);
+      if(mins){let left=mins*60; const show=()=>{clock.textContent="⏱ 剩餘 "+Math.floor(left/60)+":"+String(left%60).padStart(2,"0");}; show();
+        if($("#mockRest").checked)pauseBtn.hidden=false;
+        pauseBtn.onclick=()=>{mockState.paused=!mockState.paused;pauseBtn.textContent=mockState.paused?"▶ 繼續":"⏸ 休息暫停";
+          toast(mockState.paused?"已暫停，休息下飲啖水。":"繼續，慢慢嚟。");};
+        mockTimer=setInterval(()=>{if(mockState.paused||mockState.done)return;left--;show();
+          if(left<=0){clearInterval(mockTimer);toast("時間到，唔扣分，而家交卷睇解釋。");finishMock(s,renderMock);}},1000);
+      }else{clock.textContent="⏱ 唔限時";pauseBtn.hidden=true;}
+      toast("模擬卷準備好，慢慢做。");
+    }catch(e){toast("題庫載入唔到，請檢查網絡再試。");}
+  };
+}
+function profilesHTML(){
+  const list=Object.entries(PROFILES.profiles);
+  return `<div class="card"><h2>👥 ${t("profiles")}</h2>
+  <p class="small muted">兄弟姊妹／課室共用裝置可分開檔案，進度、星星、支援設定各自保存，只存裝置唔開帳戶。舊進度已自動遷移做第一個檔案。</p>
+  ${list.map(([id,p])=>`<div class="switch-row"><span style="flex:1"><b>${esc(p.name)}</b>${id===PROFILES.active?"（使用中）":""}<br><span class="small muted">⭐ ${(p.state&&p.state.stars)||0}</span></span>
+    ${id===PROFILES.active?"":`<button data-profile-switch="${id}">切換</button>`}
+    <button data-profile-rename="${id}">改名</button>
+    ${list.length>1?`<button data-profile-del="${id}">刪除</button>`:""}</div>`).join("")}
+  <div class="row"><label>新檔案名稱<input id="newProfileName" placeholder="例：學生 2"></label>
+  <button class="primary" id="addProfile">＋ 新增檔案</button></div></div>`;
+}
+function offlineHTML(){
+  return `<div class="card"><h2>📦 ${t("offlinePack")}</h2>
+  <p class="small muted">首次開啟需要網絡。逐科下載離線包（筆記＋題目＋答案文字檔）後，冇網絡都睇到。大小約 25–45 KB 一科，撳掣先載入嗰科題庫（懶載入慳流量）。</p>
+  <div class="grid">${JQ_DATA.subjects.map(s=>`<button data-offline="${s.id}" style="border-top:8px solid ${s.color}">${esc(s.icon)} ${esc(subjName(s))} 下載</button>`).join("")}</div>
+  <p id="offlineMsg" class="small muted" aria-live="polite"></p></div>`;
+}
+function bindProfilesOffline(){
+  $$("[data-profile-switch]").forEach(b=>b.onclick=()=>{save();PROFILES.active=b.dataset.profileSwitch;
+    S=Object.assign({lang:"zh-Hant",mode:"general",grade:1,mood:"",stars:0,favs:[],done:{},review:[],settings:{},apiKeys:[],gameDone:{},sheetDone:0,planner:{date:"",subjects:[]},cards:{},activity:[],game2Done:{},attempts:{},transitionDone:{},mockDone:0},PROFILES.profiles[PROFILES.active].state||{});
+    save();applySettings();render();toast("已切換檔案："+PROFILES.profiles[PROFILES.active].name);});
+  $$("[data-profile-rename]").forEach(b=>b.onclick=()=>{const name=prompt("檔案名稱",PROFILES.profiles[b.dataset.profileRename].name);
+    if(name&&name.trim()){PROFILES.profiles[b.dataset.profileRename].name=name.trim().slice(0,20);save();render();}});
+  $$("[data-profile-del]").forEach(b=>b.onclick=()=>{if(Object.keys(PROFILES.profiles).length<=1)return;
+    if(!confirm("刪除呢個檔案同佢嘅進度？呢個動作唔可以復原。"))return;
+    const id=b.dataset.profileDel; delete PROFILES.profiles[id];
+    if(PROFILES.active===id){PROFILES.active=Object.keys(PROFILES.profiles)[0];S=PROFILES.profiles[PROFILES.active].state;}
+    save();applySettings();render();toast("檔案已刪除。");});
+  const add=$("#addProfile"); if(add)add.onclick=()=>{const name=($("#newProfileName").value||"").trim()||("學生 "+(Object.keys(PROFILES.profiles).length+1));
+    const id="p"+Date.now().toString(36);
+    PROFILES.profiles[id]={name:name.slice(0,20),state:{lang:S.lang,mode:S.mode,grade:S.grade,mood:"",stars:0,favs:[],done:{},review:[],settings:{},apiKeys:[],gameDone:{},sheetDone:0,planner:{date:"",subjects:[]},cards:{},activity:[],game2Done:{},attempts:{},transitionDone:{},mockDone:0}};
+    save();render();toast("已新增檔案："+name);};
+  $$("[data-offline]").forEach(b=>b.onclick=async()=>{const s=subj(b.dataset.offline);
+    try{const qs=await loadQuestions(s.id);const pack=jqOfflinePack(s,qs);
+      const blob=new Blob([pack.text],{type:"text/plain;charset=utf-8"});
+      const a=document.createElement("a");a.href=URL.createObjectURL(blob);a.download="juniorquest-"+s.id+"-offline.txt";a.click();
+      const msg=$("#offlineMsg"); if(msg)msg.textContent=subjName(s)+" 離線包已下載（"+Math.round(pack.bytes/1024)+" KB，含 "+qs.length+" 題）。";
+    }catch(e){toast("離線包生成唔到，請檢查網絡再試。");}});
+  $$("[data-diagram-read]").forEach(b=>b.onclick=()=>speak(b.dataset.diagramRead,"zh-HK"));
+}
+function viewTransition(){
+  S.transitionDone=S.transitionDone||{};
+  return `<h1>🎒 ${t("transition")}</h1>
+  <div class="card"><h2>P6 → S1 升中銜接清單</h2><p class="small muted">慢慢逐項準備，唔使一次過做晒；剔咗會存喺裝置。</p>
+  ${JQ_TRANSITION.checklist.map((c,i)=>`<div class="switch-row"><input type="checkbox" data-trans="${i}" id="tr-${i}" ${S.transitionDone[i]?"checked":""}><label for="tr-${i}">${esc(c)}</label></div>`).join("")}</div>
+  <div class="card"><h2>S3 選科探索（興趣認識）</h2>
+  <p class="small muted">以下只幫認識興趣方向，唔係升學保證或建議；高中科目同組合各校不同，請以學校公布為準，同家長老師傾。</p>
+  <table><tr><th scope="col">我有興趣…</th><th scope="col">可以認識嘅高中科目</th></tr>
+  ${JQ_TRANSITION.interests.map(([a,b])=>`<tr><td>${esc(a)}</td><td>${esc(b)}</td></tr>`).join("")}</table>
+  <div class="row"><button data-go="#/planner">🗓 ${t("planner")}</button><button data-go="#/mastery">🗺 ${t("mastery")}</button></div></div>`;
+}
+function bindTransition(){ bindCommon();
+  $$("[data-trans]").forEach(c=>c.onchange=()=>{S.transitionDone=S.transitionDone||{};S.transitionDone[c.dataset.trans]=c.checked;save();toast(c.checked?"好，準備多一步。":"已取消剔選。");});
+}
+function viewGuide(){
+  return `<h1>📖 ${t("guide")}</h1>
+  <div class="card"><h2>🧑‍🏫 教師點用</h2><ol>
+  <li>派卷：首頁「教師派卷碼」揀科年級題數，生成代碼／QR，學生入碼做同一份，唔使帳戶。</li>
+  <li>課堂節奏：先睇課題圖解同筆記，再做工作紙或小遊戲，最後閃卡重溫。</li>
+  <li>模擬卷：預設唔限時；需要先開計時，SEN 開延時同分段休息。</li>
+  <li>列印：工作紙同答案紙分開列印；家長一頁紙可列印。</li></ol>
+  <div class="row"><button data-go="#/teacher">🧑‍🏫 ${t("teacher")}</button></div></div>
+  <div class="card"><h2>👨‍👩‍👧 家長點用</h2><ol>
+  <li>每星期睇「家長一分鐘週報」：完成乜、下一步建議，唔排名唔比較。</li>
+  <li>掌握度地圖睇錯因同下一步，陪小朋友溫返嗰課筆記就夠，唔使加操。</li>
+  <li>心情攰就減少題量、去冷靜小站；星只升不跌，唔好用嚟獎懲。</li>
+  <li>共用裝置喺設定分學生檔案，進度分開。</li></ol>
+  <div class="row"><button data-go="#/parent">▤ ${t("parent")}</button><button data-go="#/mastery">🗺 ${t("mastery")}</button></div></div>
+  <div class="card"><h2>♥ SEN 設定點揀</h2><p>去「我需要…」按功能需要多選：讀寫（特大字、閱讀尺、易讀字體、重點詞加粗）、專注（專注模式、預告下一步）、低刺激（柔和配色、減少動畫、音效全關）、聽覺（慢速朗讀、聲音檢查）。唔使講原因，隨時改，即時生效。</p>
+  <div class="row"><button data-go="#/support">♥ ${t("support")}</button></div></div>`;
+}
+function viewFeedback(){
+  let pre={}; try{pre=JSON.parse(sessionStorage.getItem("jq_fb")||"{}")}catch(e){}
+  const s=subj(pre.subject)||JQ_DATA.subjects[0];
+  return `<h1>✏️ ${t("feedback")}</h1><p class="muted">發現筆記有錯？填好會喺裝置本機生成一段文字俾你複製，唔會自動收集或傳送任何資料。</p>
+  <div class="card"><label>${t("subjects")}<select id="fbSub">${JQ_DATA.subjects.map(x=>`<option value="${x.id}" ${x.id===s.id?"selected":""}>${esc(subjName(x))}</option>`).join("")}</select></label>
+  <label>筆記標題<input id="fbNote" value="${esc(pre.note||"")}" placeholder="例：記敘文六要素"></label>
+  <label>類型<select id="fbType"><option>內容錯誤</option><option>錯字／用詞</option><option>例子唔清楚</option><option>連結失效</option><option>其他建議</option></select></label>
+  <label>說明<textarea id="fbDesc" rows="4" placeholder="邊度有問題？你認為應該係點？（唔好寫姓名學校）"></textarea></label>
+  <div class="row"><button class="primary" id="fbMake">生成回饋文字</button></div>
+  <div id="fbOut"></div></div>`;
+}
+function bindFeedback(){ bindCommon();
+  $("#fbMake").onclick=()=>{const s=subj($("#fbSub").value);
+    const txt=jqFeedbackText(subjName(s),$("#fbNote").value.trim()||"（未填）",$("#fbType").value,$("#fbDesc").value.trim()||"（未填）");
+    $("#fbOut").innerHTML=`<pre id="fbText" style="white-space:pre-wrap">${esc(txt)}</pre>
+    <div class="row"><button class="primary" id="fbCopy">${t("copy")}</button></div>`;
+    $("#fbCopy").onclick=()=>{if(navigator.clipboard)navigator.clipboard.writeText(txt).then(()=>toast("已複製，請自行傳俾老師／家長／開發者。"));else toast("請長按選取文字複製。");};
+  };
 }

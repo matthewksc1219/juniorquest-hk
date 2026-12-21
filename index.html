@@ -12,9 +12,10 @@
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
+<a class="skip" href="#app">跳至內容 Skip to content</a>
 <header class="top">
   <div class="logo"><span id="appName">初中全科學習站</span><small id="tagline">S1–S3 全科溫習・工作紙・默書・小遊戲</small></div>
-  <nav class="main" aria-label="main">
+  <nav class="main" aria-label="主要導航 Main navigation">
     <button data-nav="home" id="navHome">首頁</button>
     <button data-nav="games" id="navGames">小遊戲大廳</button>
     <button data-nav="review" id="navReview">重溫清單</button>
@@ -23,7 +24,7 @@
   </nav>
 </header>
 <main id="app" tabindex="-1" aria-live="polite"></main>
-<footer class="bottom" aria-label="bottom">
+<footer class="bottom" aria-label="底部導航 Bottom navigation">
   <button data-nav="home">⌂ <span data-i18n="home">首頁</span></button>
   <button data-nav="games">🎲 <span data-i18n="games">小遊戲大廳</span></button>
   <button data-nav="support">♥ <span data-i18n="support">我需要…</span></button>
@@ -31,7 +32,7 @@
 </footer>
 <div id="toast" class="toast" hidden role="status"></div>
 <script src="vendor/qrcode.js"></script>
-<script src="data.js"></script>
+<script src="data-core.js"></script>
 <script src="logic.js"></script>
 <script src="app.js"></script>
 </body>
