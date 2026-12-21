@@ -185,6 +185,99 @@ const expr=`(async()=>{
  const dt=new DataTransfer(); dt.items.add(new File([JSON.stringify({stars:99,apiKeys:[{key:'SHOULD_NOT_IMPORT'}]})],'backup.json',{type:'application/json'}));
  imp.files=dt.files; imp.dispatchEvent(new Event('change',{bubbles:true})); await sleep(300);
  ok('backup import applies, keeps local keys', S.stars===99 && !JSON.stringify(S.apiKeys).includes('SHOULD_NOT_IMPORT'), 'stars='+S.stars);
+
+ // ---- v1.4 深度學習全功能審核 ----
+ for(const r of ['deep','reading','mathsteps','lab','geomap','historycards','codelab','shadow','badges','coop','printpack','backupqr']){
+   await go('#/'+r); ok('v14 route '+r, txt().length>20);
+ }
+ // reading: list -> passage -> para nav -> answer -> done stars
+ await go('#/reading'); ok('reading list 6', document.querySelectorAll('[data-go^="#/reading/"]').length===6);
+ await go('#/reading/r-chi1');
+ click('#readNext'); await sleep(80); ok('reading para next', txt().includes('第 2 / 3 段'));
+ click('#readPrev'); await sleep(80);
+ click('#readAll'); await sleep(50); ok('reading full text toggle', !document.querySelector('#readFull').hidden);
+ const starsBefore=S.stars;
+ document.querySelector('[data-read-q="0"][data-read-opt="0"]').click(); await sleep(80);
+ ok('reading answer feedback', txt().includes('答啱'));
+ click('#readDone'); await sleep(80); ok('reading done +stars', S.stars===starsBefore+2);
+ await go('#/reading/r-eng1'); ok('reading english passage', txt().includes('School Garden'));
+ // math steps: wrong then hint then correct through
+ await go('#/mathsteps/m1');
+ document.querySelector('[data-math-opt="0"]').click(); await sleep(80);
+ ok('math wrong gentle', txt().includes('唔扣分'));
+ click('#mathHint'); await sleep(80); ok('math hint shown', txt().includes('相反運算'));
+ document.querySelector('[data-math-opt="1"]').click(); await sleep(80);
+ document.querySelector('[data-math-opt="0"]').click(); await sleep(80);
+ document.querySelector('[data-math-opt="1"]').click(); await sleep(80);
+ ok('math complete check', txt().includes('代入檢查'));
+ // lab: trials + conclusion + done
+ await go('#/lab/lab1');
+ for(let i=0;i<3;i++){document.querySelector('[data-lab-trial="'+i+'"]').click(); await sleep(80);}
+ ok('lab trials observed', txt().includes('平均高 12 cm'));
+ document.querySelector('[data-lab-opt="1"]').click(); await sleep(80);
+ ok('lab conclusion feedback', txt().includes('結論合理'));
+ click('#labDone'); await sleep(80); ok('lab done activity', S.activity.some(a=>a.type==='deep'&&a.label.includes('實驗')));
+ // geomap: select place + answer
+ await go('#/geomap'); document.querySelectorAll('[data-geo="bj"]')[0].click(); await sleep(80);
+ ok('geomap select place', txt().includes('華北平原'));
+ document.querySelector('[data-geo-q="0"][data-geo-opt="1"]').click(); await sleep(80);
+ ok('geomap answer feedback', txt().includes('答啱'));
+ click('#geoDone'); await sleep(50);
+ // history: open card + order wrong/right
+ await go('#/historycards');
+ document.querySelector('[data-hist-open="h1"]').click(); await sleep(80);
+ ok('history card cause opens', txt().includes('中央集權'));
+ document.querySelector('[data-hist-order="h5"]').click(); await sleep(80);
+ ok('history order wrong gentle', txt().includes('唔扣分'));
+ document.querySelector('[data-hist-order="h1"]').click(); await sleep(80);
+ document.querySelector('[data-hist-order="h3"]').click(); await sleep(80);
+ document.querySelector('[data-hist-order="h5"]').click(); await sleep(80);
+ ok('history order complete', txt().includes('排序正確'));
+ // code lab: build seq to target, run, delete, clear
+ await go('#/codelab/c1');
+ const addBlock=async i=>{document.querySelector('[data-code-add="'+i+'"]').click(); await sleep(60);};
+ await addBlock(0); await addBlock(0); await addBlock(2); await addBlock(0);
+ click('#codeRun'); await sleep(100);
+ ok('code reaches target', txt().includes('達成目標'), txt().slice(0,120));
+ document.querySelector('[data-code-del="0"]').click(); await sleep(60);
+ ok('code delete step', txt().includes('3 步'));
+ click('#codeClear'); await sleep(60); ok('code clear', txt().includes('未有積木'));
+ // shadow: lang switch + next line + done (no mic in headless: honest msg path)
+ await go('#/shadow'); ok('shadow pth line', txt().includes('中一的學生'));
+ click('[data-shadow-lang="eng"]'); await sleep(80); ok('shadow eng switch', txt().includes('Form One'));
+ click('#shadowNext'); await sleep(80); ok('shadow next line', txt().includes('2 / 5'));
+ click('#shadowRecBtn'); await sleep(400);
+ ok('shadow record honest fallback', (document.querySelector('#shadowMsg')?.textContent||'').length>5);
+ click('#shadowDone'); await sleep(50);
+ // badges reflect progress
+ await go('#/badges'); ok('badges 15 cards', document.querySelectorAll('.grid .card').length===15);
+ ok('badges some earned', txt().includes('已得到'));
+ // coop: answer all, alternating turns
+ await go('#/coop'); ok('coop turn A first', txt().includes('同學 A'));
+ for(let i=0;i<8;i++){const q=JQ_COOP_QS[i];
+   document.querySelector('[data-coop-opt="'+q.a+'"]').click(); await sleep(70);}
+ ok('coop complete together', txt().includes('合作完成')&&txt().includes('8 / 8'));
+ // print pack: generate with answers separate
+ await go('#/printpack'); click('#ppMake'); await sleep(800);
+ ok('printpack generated', txt().includes('學期列印包')&&txt().includes('答案（分開列印'));
+ ok('printpack print enabled', !document.querySelector('#ppPrint').disabled);
+ // backup QR: preview strips key, make QR, import roundtrip
+ await go('#/backupqr'); ok('backup preview key stripped', txt().includes('已剔除'));
+ click('#bqMake'); await sleep(200);
+ const bqText=document.querySelector('#bqText')?.value||'';
+ ok('backup QR + code generated', !!document.querySelector('#qrCanvas')&&bqText.startsWith('JQBACKUP1:')&&!bqText.includes('FAKE'));
+ document.querySelector('#bqImport').value='garbage'; click('#bqImportBtn'); await sleep(80);
+ ok('backup import rejects garbage', txt().includes('格式唔啱'));
+ document.querySelector('#bqImport').value=bqText; click('#bqImportBtn'); await sleep(80);
+ ok('backup import roundtrip', txt().includes('匯入完成'));
+ // search romanization
+ await go('#/search'); const gs2=document.querySelector('#globalSearch');
+ gs2.value='beiyu'; gs2.dispatchEvent(new Event('input',{bubbles:true})); await sleep(120);
+ ok('search jyutping beiyu', txt().includes('比喻'));
+ gs2.value='equation'; gs2.dispatchEvent(new Event('input',{bubbles:true})); await sleep(120);
+ ok('search english equation', txt().includes('方程'));
+ gs2.value='fangcheng'; gs2.dispatchEvent(new Event('input',{bubbles:true})); await sleep(120);
+ ok('search pinyin fangcheng', txt().includes('方程'));
  // calm timer
  await go('#/calm'); click('#calmTimer'); await sleep(120);
  ok('calm timer starts', txt().includes('休息中'));

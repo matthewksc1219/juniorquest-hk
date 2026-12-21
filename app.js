@@ -107,7 +107,9 @@ function viewMe(){
   <button class="card menu-card" data-go="#/parent">▤<b>${t("parent")}</b></button>
   <button class="card menu-card" data-go="#/calm">🌿<b>${t("calm")}</b></button>
   <button class="card menu-card" data-go="#/mastery">🗺<b>${t("mastery")}</b></button>
-  <button class="card menu-card" data-go="#/guide">📖<b>${t("guide")}</b></button></div>`;
+  <button class="card menu-card" data-go="#/guide">📖<b>${t("guide")}</b></button>
+  <button class="card menu-card" data-go="#/deep">🚀<b>${t("deep")}</b></button>
+  <button class="card menu-card" data-go="#/badges">🏅<b>${t("badges")}</b></button></div>`;
 }
 function viewHome(){
   const tired=S.mood==="tired";
@@ -127,7 +129,7 @@ function viewHome(){
   <p class="small muted">建議一次做 ${moodCount()} 題，隨時休息，唔會扣星。${t("previewNext")}：揀科目 → 筆記／工作紙／遊戲。</p></div>
   ${subjectGroups(false)}
   <details class="group"><summary>${t("tools")}</summary><div class="grid tools-grid">
-  ${[["#/planner","🗓",t("planner")],["#/flashcards","🃏",t("flashcards")],["#/search","🔎",t("searchAll")],["#/teacher","🧑‍🏫",t("teacher")],["#/mastery","🗺",t("mastery")],["#/transition","🎒",t("transition")],["#/ai","✦",t("ai")],["#/guide","📖",t("guide")],["#/feedback","✏️",t("feedback")],["#/support","♥",t("support")]].map(([h,ic,label])=>`<button class="card menu-card" data-go="${h}">${ic}<b>${label}</b></button>`).join("")}
+  ${[["#/planner","🗓",t("planner")],["#/flashcards","🃏",t("flashcards")],["#/search","🔎",t("searchAll")],["#/teacher","🧑‍🏫",t("teacher")],["#/mastery","🗺",t("mastery")],["#/transition","🎒",t("transition")],["#/ai","✦",t("ai")],["#/guide","📖",t("guide")],["#/feedback","✏️",t("feedback")],["#/deep","🚀",t("deep")],["#/badges","🏅",t("badges")],["#/coop","🤝",t("coop")],["#/support","♥",t("support")]].map(([h,ic,label])=>`<button class="card menu-card" data-go="${h}">${ic}<b>${label}</b></button>`).join("")}
   </div></details>
   <p class="small muted">${t("contentNote")} ${t("offline")}</p>`;
 }
@@ -453,8 +455,8 @@ function viewSettings(){
   ${offlineHTML()}
   <div class="card"><h2>♿ ${t("a11y")}</h2><p>WCAG 2.2 AA 審核摘要：科目色對比全部 ≥4.5:1、主要按鈕 ≥56px、焦點可見、鍵盤可達、跳至內容連結、減少動畫、四闊度實測唔溢出。詳見倉庫 docs/accessibility-audit-v1.2.md。真機螢幕閱讀器未驗，唔聲稱完美。</p></div>
   <div class="card"><h2>備份</h2><p class="small muted">資料只存裝置。匯出剔除 AI Key。</p>
-  <div class="row"><button id="expBtn">${t("export")}</button><label class="btn">${t("import")}<input type="file" id="impFile" accept=".json" hidden></label></div>
-  <p class="small muted">${t("version")} 1.3.0 · ${t("noAds")} · ${t("offline")}</p></div>`;
+  <div class="row"><button data-go="#/backupqr">📱 ${t("backupQr")}</button><button id="expBtn">${t("export")}</button><label class="btn">${t("import")}<input type="file" id="impFile" accept=".json" hidden></label></div>
+  <p class="small muted">${t("version")} 1.4.0 · ${t("noAds")} · ${t("offline")}</p></div>`;
 }
 function viewParent(){
   const doneCount=Object.values(S.done).filter(Boolean).length;
@@ -613,6 +615,22 @@ function render(){
   else if(parts[0]==="transition"){ app.innerHTML=viewTransition(); bindTransition(); }
   else if(parts[0]==="guide"){ app.innerHTML=viewGuide(); bindCommon(); }
   else if(parts[0]==="feedback"){ app.innerHTML=viewFeedback(); bindFeedback(); }
+  else if(parts[0]==="deep"){ app.innerHTML=viewDeep(); bindCommon(); }
+  else if(parts[0]==="reading"&&parts[1]){ const p=JQ_READING.find(x=>x.id===parts[1]); if(p){app.innerHTML=viewReadingOne(p);bindReadingOne(p);} else {app.innerHTML=viewReading();bindCommon();} }
+  else if(parts[0]==="reading"){ app.innerHTML=viewReading(); bindCommon(); }
+  else if(parts[0]==="mathsteps"&&parts[1]){ const m=JQ_MATHSTEPS.find(x=>x.id===parts[1]); if(m){app.innerHTML=viewMathOne(m);bindMathOne(m);} else {app.innerHTML=viewMathSteps();bindCommon();} }
+  else if(parts[0]==="mathsteps"){ app.innerHTML=viewMathSteps(); bindCommon(); }
+  else if(parts[0]==="lab"&&parts[1]){ const l=JQ_LABS.find(x=>x.id===parts[1]); if(l){app.innerHTML=viewLabOne(l);bindLabOne(l);} else {app.innerHTML=viewLab();bindCommon();} }
+  else if(parts[0]==="lab"){ app.innerHTML=viewLab(); bindCommon(); }
+  else if(parts[0]==="geomap"){ app.innerHTML=viewGeoMap(); bindGeoMap(); }
+  else if(parts[0]==="historycards"){ app.innerHTML=viewHistoryCards(); bindHistoryCards(); }
+  else if(parts[0]==="codelab"&&parts[1]){ const c=JQ_CODE.find(x=>x.id===parts[1]); if(c){app.innerHTML=viewCodeOne(c);bindCodeOne(c);} else {app.innerHTML=viewCodeLab();bindCommon();} }
+  else if(parts[0]==="codelab"){ app.innerHTML=viewCodeLab(); bindCommon(); }
+  else if(parts[0]==="shadow"){ app.innerHTML=viewShadow(); bindShadow(); }
+  else if(parts[0]==="badges"){ app.innerHTML=viewBadges(); bindCommon(); }
+  else if(parts[0]==="coop"){ app.innerHTML=viewCoop(); bindCoop(); }
+  else if(parts[0]==="printpack"){ app.innerHTML=viewPrintPack(); bindPrintPack(); }
+  else if(parts[0]==="backupqr"){ app.innerHTML=viewBackupQr(); bindBackupQr(); }
   else { app.innerHTML=viewHome(); bindCommon(); }
   document.title=t("app")+" JuniorQuest HK";
   $$("footer.bottom button").forEach(b=>{const on=b.dataset.nav===parts[0]||(b.dataset.nav==="subjects"&&parts[0]==="subject")||(b.dataset.nav==="me"&&["settings","support","parent"].includes(parts[0]));
@@ -644,6 +662,13 @@ if(location.search.includes("selftest")){
   ok("planner",jqPlanDays("2026-12-28","2026-12-21",["math"],"ok")[0].steps.length===3);
   ok("bottomNav5",document.querySelectorAll("footer.bottom button").length===5);
   ok("i18nV13",!!(JQ_I18N["zh-Hant"].subjects&&JQ_I18N.en.me&&JQ_I18N["zh-Hans"].oneByOne));
+  ok("reading6",JQ_READING.length===6&&JQ_READING.every(p=>p.paras.length===3&&p.qs.length===3));
+  ok("mathSteps6",JQ_MATHSTEPS.length===6);
+  ok("labs3",JQ_LABS.length===3);
+  ok("badges15",jqBadges(S).length===15);
+  ok("codeRun",jqCodeRun(["forward","right","forward"]).x===1);
+  ok("romanSearch",jqSearchSmart(JQ_DATA,"beiyu").length>=1&&jqSearchSmart(JQ_DATA,"equation").length>=1);
+  ok("backupQr",!!jqParseBackupQr(jqBackupQrText(S).text));
   const d=document.createElement("div");d.id="selftest";d.textContent=out.join(" | ")+" | width="+window.innerWidth+" scrollW="+document.documentElement.scrollWidth;
   document.body.appendChild(d);
 }
@@ -694,12 +719,12 @@ function bindFlashcards(){ bindCommon();
   const again=$("#cardAgain"); if(again)again.onclick=()=>{S.cards[c.id]=jqNextCard(S.cards[c.id],false,todayISO());addReview(c.front);logActivity("flashcard",c.front);cardIdx++;cardFlipped=false;save();render();};
 }
 function viewSearch(){
-  return `<h1>🔎 ${t("searchAll")}</h1><p class="muted">一個搜尋框搵筆記、學習重點、詞彙、小遊戲同網上資源。</p>
-  <div class="card"><label>${t("searchAll")}<input id="globalSearch" type="search" placeholder="例：比喻、方程、濕地、預算"></label><div id="searchResults"><p class="small muted">打關鍵字即刻顯示結果。</p></div></div>`;
+  return `<h1>🔎 ${t("searchAll")}</h1><p class="muted">一個搜尋框搵筆記、學習重點、詞彙、小遊戲同網上資源。${t("searchHint")}</p>
+  <div class="card"><label>${t("searchAll")}<input id="globalSearch" type="search" placeholder="例：比喻、beiyu、bi yu、equation、方程"></label><div id="searchResults"><p class="small muted">打關鍵字即刻顯示結果。</p></div></div>`;
 }
 function bindSearch(){ bindCommon(); const inp=$("#globalSearch");
   const typeName={note:"📒 筆記／重點",vocab:"🔤 詞彙",game:"🎲 小遊戲",resource:"🌐 資源"};
-  inp.oninput=()=>{ const r=jqSearchAll(JQ_DATA,inp.value);
+  inp.oninput=()=>{ const r=jqSearchSmart(JQ_DATA,inp.value);
     $("#searchResults").innerHTML=!inp.value.trim()?`<p class="small muted">打關鍵字即刻顯示結果。</p>`
     :r.length?r.map(x=>`<div class="switch-row"><span style="flex:1"><b>${typeName[x.type]}</b> ${esc(subjName(subj(x.subject)))}${x.grade?" S"+x.grade:""}<br><b>${esc(x.title)}</b><br><span class="small muted">${esc(x.snippet)}</span></span><button data-go="${x.hash}">去睇</button></div>`).join("")
     :`<p>搵唔到「${esc(inp.value)}」，試下其他關鍵字，唔緊要。</p>`;

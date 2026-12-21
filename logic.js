@@ -239,4 +239,83 @@ const JQ_I18N_V13={
 };
 Object.keys(JQ_I18N_V13).forEach(l=>Object.assign(JQ_I18N[l],JQ_I18N_V13[l]));
 
-if (typeof module !== "undefined") module.exports = { jqShuffle, jqSplitDictation, jqCompareDictation, jqMakeWorksheet, jqGradeWorksheet, jqReviewDates, jqProgress, jqCheckMatch, jqCheckOrder, jqCheckClassify, jqCheckSim, jqLocalWritingCheck, jqDetectPersonal, jqStripKeys, JQ_I18N, jqSeededRandom, jqTeacherCode, jqParseTeacherCode, jqPlanDays, jqNextCard, jqSearchAll, jqWeeklyReport, JQ_RUBRICS, jqRubricPrompt, jqGame2Questions, jqGradeQuestion, jqAnswerText, jqWrongCause, jqRecordAttempt, jqMastery, jqMigrateProfiles, jqOfflinePack, jqDictationSets, JQ_TRANSITION, jqFeedbackText };
+// ---- v1.4 深度學習 ----
+const JQ_I18N_V14={
+"zh-Hant":{deep:"深度學習",reading:"閱讀理解專區",mathSteps:"數學步驟解題台",lab:"科學虛擬實驗室",geoMap:"地理互動地圖",historyCards:"歷史人物事件卡",codeLab:"編程沙盒",shadow:"跟讀練習",badges:"成就徽章",coop:"雙人合作模式",printPack:"學期列印包",backupQr:"備份遷移 QR",searchHint:"可打中文、英文、粵拼或拼音，例：比喻、beiyu、bi yu、equation"},
+"zh-Hans":{deep:"深度学习",reading:"阅读理解专区",mathSteps:"数学步骤解题台",lab:"科学虚拟实验室",geoMap:"地理互动地图",historyCards:"历史人物事件卡",codeLab:"编程沙盒",shadow:"跟读练习",badges:"成就徽章",coop:"双人合作模式",printPack:"学期打印包",backupQr:"备份迁移 QR",searchHint:"可打中文、英文、粤拼或拼音，例：比喻、beiyu、bi yu、equation"},
+"en":{deep:"Deep Learning",reading:"Reading Comprehension",mathSteps:"Maths Step Solver",lab:"Virtual Science Lab",geoMap:"Interactive Geography Map",historyCards:"History People & Events",codeLab:"Coding Sandbox",shadow:"Shadowing Practice",badges:"Achievement Badges",coop:"Two-Player Co-op",printPack:"Term Print Pack",backupQr:"Backup Transfer QR",searchHint:"Search in Chinese, English, Jyutping or Pinyin, e.g. 比喻, beiyu, bi yu, equation"}};
+Object.keys(JQ_I18N_V14).forEach(l=>Object.assign(JQ_I18N[l],JQ_I18N_V14[l]));
+// 粵拼/拼音對照（常用學習詞；搜尋時把羅馬字查詢映射返中文詞再搵）
+const JQ_ROMAN={"beiyu":"比喻","bei6jyu6":"比喻","biyu":"比喻","fangcheng":"方程","fong4cing4":"方程","equation":"方程","shidi":"濕地","sap1dei6":"濕地","wetland":"濕地","yusuan":"預算","jyu6syun3":"預算","budget":"預算","guanghe":"光合作用","gwong1hap6":"光合作用","photosynthesis":"光合作用","lishi":"歷史","lik6si2":"歷史","history":"歷史","dili":"地理","dei6lei5":"地理","geography":"地理","yingyu":"英文","jing1man4":"英文","english":"英文","shuxue":"數學","sou3hok6":"數學","maths":"數學","math":"數學","kexue":"科學","fo1hok6":"科學","science":"科學","yinyue":"音樂","jam1ngok6":"音樂","music":"音樂","tiyu":"體育","tai2juk6":"體育","putonghua":"普通話","pou2tung1waa2":"普通話","mandarin":"普通話","biancheng":"編程","pin1cing4":"編程","coding":"編程","yuedu":"閱讀","jyut6duk6":"閱讀","reading":"閱讀","cihui":"詞彙","ci4wui6":"詞彙","vocabulary":"詞彙","huanbao":"環保","waan4bou2":"環保","qihou":"氣候","hei3hau6":"氣候","climate":"氣候","ditu":"地圖","dei6tou4":"地圖","map":"地圖","baifenlv":"百分率","baak3fan6leot6":"百分率","percentage":"百分率","jihe":"幾何","gei2ho4":"幾何","geometry":"幾何","shiyan":"實驗","sat6jim6":"實驗","experiment":"實驗","renwu":"人物","jan4mat6":"人物","shijian":"事件","si6gin6":"事件","zongjiao":"宗教","zung1gaau3":"宗教","shangye":"商業","soeng1jip6":"商業","business":"商業","sheji":"設計","cit3gai3":"設計","design":"設計","shiyi":"視藝","si6ngai6":"視藝","jiankang":"健康","gin6hong1":"健康","health":"健康","gongmin":"公民","gung1man4":"公民","jingji":"經濟","ging1zai3":"經濟","economy":"經濟","shehui":"社會","se5wui2":"社會","society":"社會","zhongguo":"中國","zung1gwok3":"中國","china":"中國","xianggang":"香港","hoeng1gong2":"香港","hongkong":"香港"};
+function jqRomanToChinese(q){const k=String(q||"").toLowerCase().replace(/[\s\-']/g,"");return JQ_ROMAN[k]||null;}
+function jqSearchSmart(data,query){
+  const q=String(query||"").trim(); if(!q)return[];
+  let out=jqSearchAll(data,q);
+  const zh=jqRomanToChinese(q);
+  if(zh&&zh!==q){const seen=new Set(out.map(x=>x.type+x.subject+x.title));
+    jqSearchAll(data,zh).forEach(x=>{const k=x.type+x.subject+x.title;if(!seen.has(k)){seen.add(k);out.push(x);}});}
+  // 英文：搜筆記英文摘要同科目英文名
+  const ql=q.toLowerCase();
+  if(/^[a-z0-9 ]+$/.test(ql)&&ql.length>=3){
+    data.subjects.forEach(s=>{const en=(s.name.en||"").toLowerCase();
+      if(en.includes(ql))out.push({type:"note",subject:s.id,grade:0,title:s.name.en,snippet:s.name["zh-Hant"],hash:"#/subject/"+s.id+"/notes"});
+      s.grades.forEach((notes,gi)=>notes.forEach(n=>{const sum=(n.summary&&n.summary.en||"").toLowerCase();
+        if(sum.includes(ql))out.push({type:"note",subject:s.id,grade:gi+1,title:n.title,snippet:n.summary.en,hash:"#/subject/"+s.id+"/notes"});}));});
+  }
+  const seen2=new Set();return out.filter(x=>{const k=x.type+x.subject+x.title+x.grade;if(seen2.has(k))return false;seen2.add(k);return true;}).slice(0,60);
+}
+// 成就徽章（只升不跌：由累積紀錄推導，唔排名唔比較）
+function jqBadges(S){
+  const done=Object.values(S.done||{}).filter(Boolean).length;
+  const games=Object.keys(S.gameDone||{}).length+Object.keys(S.game2Done||{}).length;
+  const favs=(S.favs||[]).length, sheets=S.sheetDone||0, mocks=S.mockDone||0;
+  const acts=(S.activity||[]);const byType=t=>acts.filter(a=>a.type===t).length;
+  const defs=[
+    ["first-note","📒","第一步","剔好第一個學習重點",done>=1],["notes-10","📚","溫習達人","剔好 10 個學習重點",done>=10],
+    ["notes-30","🎓","全科探索者","剔好 30 個學習重點",done>=30],["fav-5","⭐","收藏家","收藏 5 篇筆記",favs>=5],
+    ["sheet-1","📝","工作紙新手","完成 1 份工作紙",sheets>=1],["sheet-10","✏️","勤力練習","完成 10 份工作紙",sheets>=10],
+    ["mock-1","🧭","模擬卷挑戰","完成 1 份模擬卷",mocks>=1],["game-5","🎲","遊戲探索","玩過 5 款小遊戲",games>=5],
+    ["game-17","🏆","全科遊戲王","玩過 17 款小遊戲",games>=17],["card-5","🃏","閃卡朋友","重溫閃卡 5 次",byType("flashcard")>=5],
+    ["dict-3","🎧","默書勇士","練習默書 3 次",byType("dictation")>=3],["deep-1","🔬","深度學習者","完成 1 個深度學習活動",byType("deep")>=1],
+    ["deep-10","🚀","深度探索家","完成 10 個深度學習活動",byType("deep")>=10],["stars-50","🌟","星星收集家","累積 50 粒成就星",(S.stars||0)>=50],
+    ["stars-200","💫","閃耀之星","累積 200 粒成就星",(S.stars||0)>=200]];
+  return defs.map(([id,icon,name,desc,got])=>({id,icon,name,desc,got:!!got}));
+}
+// 編程沙盒解譯器：積木陣列 -> 逐步輸出；錯誤溫和指出邊一步
+function jqCodeRun(blocks){
+  const out=[],steps=[];let x=0,y=0,dir=0;const dirs=["北","東","南","西"];
+  const list=Array.isArray(blocks)?blocks:[];
+  for(let i=0;i<list.length;i++){const b=list[i];
+    if(b==="forward"){if(dir===0)y++;else if(dir===1)x++;else if(dir===2)y--;else x--;steps.push("第 "+(i+1)+" 步：向前行，位置 ("+x+", "+y+")");}
+    else if(b==="left"){dir=(dir+3)%4;steps.push("第 "+(i+1)+" 步：向左轉，而家面向"+dirs[dir]);}
+    else if(b==="right"){dir=(dir+1)%4;steps.push("第 "+(i+1)+" 步：向右轉，而家面向"+dirs[dir]);}
+    else if(typeof b==="string"&&b.startsWith("say:")){const m=b.slice(4);out.push(m);steps.push("第 "+(i+1)+" 步：講「"+m+"」");}
+    else if(typeof b==="string"&&b.startsWith("repeat:")){const n=parseInt(b.slice(7),10);
+      if(!(n>=1&&n<=10))return{ok:false,error:"第 "+(i+1)+" 步「重複」次數要係 1–10，檢查下再試，唔緊要。",steps,out,x,y,dir:dirs[dir]};
+      steps.push("第 "+(i+1)+" 步：重複 "+n+" 次（概念示範）");}
+    else return{ok:false,error:"第 "+(i+1)+" 步唔識呢塊積木，試下換另一塊，慢慢嚟。",steps,out,x,y,dir:dirs[dir]};
+  }
+  return{ok:true,steps,out,x,y,dir:dirs[dir]};
+}
+// 備份遷移：剔 Key、預覽摘要、QR 用精簡版（只帶進度核心，太長就提示用檔案）
+function jqBackupPreview(S){
+  const clean=jqStripKeys(S);const json=JSON.stringify(clean);
+  return{json,bytes:new Blob([json]).size,stars:S.stars||0,
+    done:Object.values(S.done||{}).filter(Boolean).length,
+    games:Object.keys(S.gameDone||{}).length,favs:(S.favs||[]).length,
+    hasKey:JSON.stringify(S.apiKeys||[]).length>2&&!json.includes('"key":"')||false,
+    keyStripped:!/"key"\s*:\s*"[^"]+"/.test(json)};
+}
+function jqBackupQrText(S){
+  const core={v:1,stars:S.stars||0,grade:S.grade||1,done:S.done||{},favs:S.favs||[],
+    gameDone:S.gameDone||{},game2Done:S.game2Done||{},sheetDone:S.sheetDone||0,mockDone:S.mockDone||0};
+  const text="JQBACKUP1:"+btoa(unescape(encodeURIComponent(JSON.stringify(core))));
+  return{text,bytes:text.length,fitsQr:text.length<=1800};
+}
+function jqParseBackupQr(text){
+  const t=String(text||"").trim();if(!t.startsWith("JQBACKUP1:"))return null;
+  try{const core=JSON.parse(decodeURIComponent(escape(atob(t.slice(10)))));
+    if(core.v!==1)return null;return core;}catch(e){return null;}
+}
+
+if (typeof module !== "undefined") module.exports = { jqShuffle, jqSplitDictation, jqCompareDictation, jqMakeWorksheet, jqGradeWorksheet, jqReviewDates, jqProgress, jqCheckMatch, jqCheckOrder, jqCheckClassify, jqCheckSim, jqLocalWritingCheck, jqDetectPersonal, jqStripKeys, JQ_I18N, jqSeededRandom, jqTeacherCode, jqParseTeacherCode, jqPlanDays, jqNextCard, jqSearchAll, jqWeeklyReport, JQ_RUBRICS, jqRubricPrompt, jqGame2Questions, jqGradeQuestion, jqAnswerText, jqWrongCause, jqRecordAttempt, jqMastery, jqMigrateProfiles, jqOfflinePack, jqDictationSets, JQ_TRANSITION, jqFeedbackText, jqRomanToChinese, jqSearchSmart, jqBadges, jqCodeRun, jqBackupPreview, jqBackupQrText, jqParseBackupQr, JQ_ROMAN };

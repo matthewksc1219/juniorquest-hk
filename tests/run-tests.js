@@ -129,5 +129,42 @@ ok("lazy split files",()=>{const fs=require("fs");
   // 回歸：題庫檔寫 globalThis.JQ_QUESTIONS，core 唔可以用 const 另建物件（瀏覽器載入唔到）
   assert.ok(!core.includes("const JQ_QUESTIONS"),"JQ_QUESTIONS must be globalThis");
   assert.ok(core.includes("globalThis.JQ_QUESTIONS"),"JQ_QUESTIONS globalThis init");});
+
+// ---- v1.4 深度學習 ----
+const fs2=require("fs");const deepSrc=fs2.readFileSync(__dirname+"/../deep.js","utf8");
+ok("deep.js exists + wired",()=>{assert.ok(deepSrc.length>10000);
+  assert.ok(fs2.readFileSync(__dirname+"/../index.html","utf8").includes("deep.js"));
+  assert.ok(fs2.readFileSync(__dirname+"/../sw.js","utf8").includes("deep.js"));});
+ok("roman search mapping",()=>{assert.equal(L.jqRomanToChinese("beiyu"),"比喻");
+  assert.equal(L.jqRomanToChinese("bi yu"),"比喻");assert.equal(L.jqRomanToChinese("equation"),"方程");
+  assert.equal(L.jqRomanToChinese("zzzz"),null);});
+ok("smart search jyutping/pinyin/english",()=>{
+  assert.ok(L.jqSearchSmart(data,"beiyu").length>=1);
+  assert.ok(L.jqSearchSmart(data,"fangcheng").length>=1);
+  assert.ok(L.jqSearchSmart(data,"equation").length>=1);
+  assert.ok(L.jqSearchSmart(data,"比喻").length>=1);
+  assert.equal(L.jqSearchSmart(data,"").length,0);});
+ok("badges only-up derivation",()=>{const b0=L.jqBadges({});assert.equal(b0.length,15);
+  assert.equal(b0.filter(b=>b.got).length,0);
+  const b1=L.jqBadges({stars:250,done:{a:1,b:1},sheetDone:10,mockDone:1,favs:[1,2,3,4,5],
+    gameDone:{chi:1},game2Done:{},activity:[{type:"deep"},{type:"deep"}]});
+  assert.ok(b1.find(b=>b.id==="stars-200").got);assert.ok(b1.find(b=>b.id==="sheet-10").got);
+  assert.ok(!b1.find(b=>b.id==="game-17").got);});
+ok("code interpreter steps+error",()=>{const r=L.jqCodeRun(["forward","forward","right","forward","say:hi"]);
+  assert.ok(r.ok&&r.x===1&&r.y===2&&r.out[0]==="hi"&&r.steps.length===5);
+  const bad=L.jqCodeRun(["forward","jump"]);assert.ok(!bad.ok&&bad.error.includes("第 2 步"));
+  const rep=L.jqCodeRun(["repeat:99"]);assert.ok(!rep.ok);});
+ok("backup preview strips keys",()=>{const S={stars:9,done:{a:true},favs:[1],gameDone:{chi:1},
+  apiKeys:[{provider:"openai",key:"SECRET-TEST"}]};
+  const p=L.jqBackupPreview(S);assert.ok(p.keyStripped);assert.ok(!p.json.includes("SECRET-TEST"));
+  assert.equal(p.stars,9);});
+ok("backup QR roundtrip no keys",()=>{const S={stars:7,grade:2,done:{a:true},favs:["x"],
+  gameDone:{chi:1},apiKeys:[{key:"SECRET-TEST"}]};
+  const qr=L.jqBackupQrText(S);assert.ok(qr.text.startsWith("JQBACKUP1:"));
+  assert.ok(!qr.text.includes("SECRET"));
+  const core=L.jqParseBackupQr(qr.text);assert.equal(core.stars,7);assert.equal(core.grade,2);
+  assert.equal(L.jqParseBackupQr("garbage"),null);assert.equal(L.jqParseBackupQr("JQBACKUP1:@@@"),null);});
+ok("i18n v1.4 keys x3",()=>{["deep","reading","mathSteps","lab","geoMap","historyCards","codeLab","shadow","badges","coop","printPack","backupQr","searchHint"]
+  .forEach(k=>["zh-Hant","zh-Hans","en"].forEach(l=>assert.ok(L.JQ_I18N[l][k],l+"/"+k)));});
 console.log(`Node tests: ${pass} passed, ${fail} failed`);
 process.exit(fail?1:0);
