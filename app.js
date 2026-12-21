@@ -8,6 +8,7 @@ const t=k=>(JQ_I18N[S.lang]&&JQ_I18N[S.lang][k])||JQ_I18N["zh-Hant"][k]||k;
 const subj=id=>JQ_DATA.subjects.find(s=>s.id===id);
 const subjName=s=>s.name[S.lang]||s.name["zh-Hant"];
 let toastTimer,lastToast="";
+let cardIdx=0,cardFlipped=false,game2State=null;
 function toast(msg){ if(msg===lastToast&&!$("#toast").hidden)return; lastToast=msg; const el=$("#toast"); el.textContent=msg; el.hidden=false; clearTimeout(toastTimer); toastTimer=setTimeout(()=>{el.hidden=true;lastToast=""},4200); }
 function addStars(n){ S.stars+=n; save(); }
 function addReview(label){ const dates=jqReviewDates(new Date().toISOString()); dates.forEach((d,i)=>{ if(!S.review.some(r=>r.label===label&&r.date===d)) S.review.push({label,date:d,stage:[1,3,7][i]}); }); save(); }
@@ -550,7 +551,6 @@ function allCards(){
   })));
   return cards;
 }
-let cardIdx=0,cardFlipped=false;
 function viewFlashcards(){
   const today=todayISO(); S.cards=S.cards||{};
   const due=allCards().filter(c=>{const st=S.cards[c.id];return !st||st.due<=today;});
@@ -622,7 +622,6 @@ function bindTeacher(){ bindCommon();
   const qc=new URLSearchParams(location.search).get("code");
   if(qc){ $("#tcEnter").value=qc; }
 }
-let game2State=null;
 function viewPlay2(s){
   const grade=S.grade||1;
   if(!game2State||game2State.sub!==s.id||game2State.grade!==grade)
