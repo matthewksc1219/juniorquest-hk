@@ -1,0 +1,37 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>初中全科學習站 JuniorQuest HK</title>
+<meta name="description" content="香港初中 S1–S3 全科溫習筆記、工作紙、默書、小遊戲，照顧 SEN，冇廣告免費。">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icons/icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icons/icon-192.png">
+<meta name="theme-color" content="#0f766e">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header class="top">
+  <div class="logo"><span id="appName">初中全科學習站</span><small id="tagline">S1–S3 全科溫習・工作紙・默書・小遊戲</small></div>
+  <nav class="main" aria-label="main">
+    <button data-nav="home" id="navHome">首頁</button>
+    <button data-nav="games" id="navGames">小遊戲大廳</button>
+    <button data-nav="review" id="navReview">重溫清單</button>
+    <button data-nav="calm" id="navCalm">冷靜小站</button>
+    <button data-nav="settings" id="navSettings">設定</button>
+  </nav>
+</header>
+<main id="app" tabindex="-1" aria-live="polite"></main>
+<footer class="bottom" aria-label="bottom">
+  <button data-nav="home">⌂ <span data-i18n="home">首頁</span></button>
+  <button data-nav="games">🎲 <span data-i18n="games">小遊戲大廳</span></button>
+  <button data-nav="support">♥ <span data-i18n="support">我需要…</span></button>
+  <button data-nav="parent">▤ <span data-i18n="parent">家長／教師</span></button>
+</footer>
+<div id="toast" class="toast" hidden role="status"></div>
+<script src="data.js"></script>
+<script src="logic.js"></script>
+<script src="app.js"></script>
+</body>
+</html>

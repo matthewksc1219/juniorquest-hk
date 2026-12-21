@@ -1,0 +1,507 @@
+"use strict";
+const $=s=>document.querySelector(s), $$=s=>[...document.querySelectorAll(s)];
+const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+let S; try{S=JSON.parse(localStorage.getItem("jq_state")||"{}")}catch(e){S={}}
+S=Object.assign({lang:"zh-Hant",mode:"general",grade:1,mood:"",stars:0,favs:[],done:{},review:[],settings:{},apiKeys:[],gameDone:{},sheetDone:0},S);
+const save=()=>localStorage.setItem("jq_state",JSON.stringify(S));
+const t=k=>(JQ_I18N[S.lang]&&JQ_I18N[S.lang][k])||JQ_I18N["zh-Hant"][k]||k;
+const subj=id=>JQ_DATA.subjects.find(s=>s.id===id);
+const subjName=s=>s.name[S.lang]||s.name["zh-Hant"];
+let toastTimer,lastToast="";
+function toast(msg){ if(msg===lastToast&&!$("#toast").hidden)return; lastToast=msg; const el=$("#toast"); el.textContent=msg; el.hidden=false; clearTimeout(toastTimer); toastTimer=setTimeout(()=>{el.hidden=true;lastToast=""},4200); }
+function addStars(n){ S.stars+=n; save(); }
+function addReview(label){ const dates=jqReviewDates(new Date().toISOString()); dates.forEach((d,i)=>{ if(!S.review.some(r=>r.label===label&&r.date===d)) S.review.push({label,date:d,stage:[1,3,7][i]}); }); save(); }
+const SEN=[
+ ["bigText","big"],["spacing","spacing"],["easyFont","easyfont"],["ruler","ruler"],["boldKw","boldkw"],
+ ["focus","focus"],["reduceMotion","reduce-motion"],["soft","soft"],["contrast","contrast"],["dark","dark"]];
+const SEN_LABEL={bigText:"bigText",spacing:"lineSpacing",easyFont:"easyfont",ruler:"readingRuler",boldKw:"boldKeywords",focus:"focusMode",reduceMotion:"reduceMotion",soft:"softColor",contrast:"highContrast",dark:"dark"};
+function applySettings(){
+  document.documentElement.lang=S.lang;
+  SEN.forEach(([k,cls])=>document.body.classList.toggle(cls,!!S.settings[k]));
+  if(S.mode==="advanced")document.body.classList.remove("big"); else if(S.settings.bigText!==false && S.settings.bigText)document.body.classList.add("big");
+  $("#appName").textContent=t("app"); $("#tagline").textContent=t("tagline");
+  $("#navHome").textContent=t("home");$("#navGames").textContent=t("games");$("#navReview").textContent=t("review");$("#navCalm").textContent=t("calm");$("#navSettings").textContent=t("settings");
+  $$("[data-i18n]").forEach(el=>el.textContent=t(el.dataset.i18n));
+}
+// ---- 語音（逐句佇列、防冇聲）----
+let voices=[]; function loadVoices(){ try{voices=speechSynthesis.getVoices()}catch(e){voices=[]} }
+if("speechSynthesis" in window){ loadVoices(); speechSynthesis.onvoiceschanged=loadVoices; }
+function pickVoice(lang){ loadVoices(); const pref={ "zh-HK":["zh-HK","yue","zh-TW","zh"],"zh-TW":["zh-TW","zh-HK","zh"],"en-US":["en-US","en-GB","en"]}[lang]||[lang];
+  for(const p of pref){ const v=voices.find(v=>v.lang&&v.lang.toLowerCase().startsWith(p.toLowerCase())); if(v)return v; } return null; }
+let speakQueue=[],speaking=false;
+function speak(text,lang){
+  if(!("speechSynthesis" in window)){ toast("呢部裝置唔支援朗讀。"); return; }
+  const sentences=String(text).split(/(?<=[。！？.!?；;])\s*/).filter(Boolean);
+  speakQueue.push(...sentences.map(s=>({s,lang}))); if(!speaking)nextSpeak();
+}
+function nextSpeak(){
+  const item=speakQueue.shift(); if(!item){speaking=false;return;} speaking=true;
+  const u=new SpeechSynthesisUtterance(item.s); u.lang=item.lang; const v=pickVoice(item.lang); if(v)u.voice=v;
+  u.rate=S.settings.slowRead?0.72:0.92;
+  let done=false; const fin=()=>{if(!done){done=true;nextSpeak();}};
+  u.onend=fin; u.onerror=fin; setTimeout(fin,Math.max(4000,item.s.length*450));
+  try{speechSynthesis.speak(u)}catch(e){fin()}
+}
+function stopSpeak(){ speakQueue=[]; speaking=false; try{speechSynthesis.cancel()}catch(e){} }
+function soundCheckHTML(){
+  const rows=[["廣東話 zh-HK","zh-HK"],["普通話 zh-TW","zh-TW"],["English en-US","en-US"]].map(([n,l])=>{
+    const v=pickVoice(l); return `<tr><td>${n}</td><td>${v?esc(v.name)+" ("+esc(v.lang)+")":"未偵測到（可能要等載入，或裝置無呢把聲）"}</td>
+    <td><button data-speak="${l}" data-text="${l==="en-US"?"Hello, let us learn together.":l==="zh-TW"?"你好，我們一起學習。":"你好，我哋一齊學習。"}">🔊 ${t("testSound")}</button></td></tr>`;}).join("");
+  return `<div class="card"><h3>🔊 ${t("soundCheck")}</h3><p class="small muted">如果聽唔到：檢查裝置靜音掣、音量，同埋程式內音效開關。首次撳掣先會解鎖聲音。</p>
+  <table><tr><th>語言</th><th>偵測到嘅聲音</th><th></th></tr>${rows}</table>
+  <label><input type="checkbox" id="slowRead" ${S.settings.slowRead?"checked":""}> ${t("slowRead")}</label>
+  <label><input type="checkbox" id="soundOff" ${S.settings.soundOff?"checked":""}> ${t("soundOff")}</label></div>`;
+}
+function bindSound(root){ (root||document).querySelectorAll("[data-speak]").forEach(b=>b.onclick=()=>speak(b.dataset.text,b.dataset.speak));
+  const sr=$("#slowRead"); if(sr)sr.onchange=()=>{S.settings.slowRead=sr.checked;save();};
+  const so=$("#soundOff"); if(so)so.onchange=()=>{S.settings.soundOff=so.checked;save();toast(so.checked?"音效已關閉":"音效已開啟");}; }
+// ---- 路由 ----
+function nav(hash){ location.hash=hash; }
+document.addEventListener("click",e=>{ const b=e.target.closest("[data-nav]"); if(b)nav("#/"+b.dataset.nav); });
+window.addEventListener("hashchange",render);
+function moodCount(){ return S.mood==="tired"?5:S.mood==="good"?15:10; }
+function subjCard(s){ return `<button class="card subj" style="--c:${s.color}" data-go="#/subject/${s.id}/notes" aria-label="${esc(subjName(s))}">
+  <span class="ic" aria-hidden="true">${esc(s.icon)}</span><b>${esc(subjName(s))}</b>
+  <span class="small muted">${s.elective?t("elective"):"S1–S3"} · 🎲 ${esc(s.game.name)}</span></button>`; }
+function viewHome(){
+  const core=JQ_DATA.subjects.filter(s=>!s.elective), elec=JQ_DATA.subjects.filter(s=>s.elective);
+  const steps=S.mood==="tired"?["睇一篇短筆記","玩一個小遊戲","去冷靜小站休息"]:["溫習一篇筆記","做一份工作紙","玩一個小遊戲"];
+  return `<section class="hero"><h1>${t("app")} JuniorQuest HK</h1><p>${t("tagline")}</p>
+  <p>⭐ ${t("stars")}：<b>${S.stars}</b> · ${t("noAds")} · ${t("offline")}</p>
+  <div class="row"><button class="primary" data-go="#/games">🎲 ${t("games")}</button>
+  <button data-go="#/support">♥ ${t("support")}</button><button data-go="#/ai">✦ ${t("ai")}</button></div></section>
+  <div class="card hide-focus"><h2>${t("mood")}</h2><div class="row" role="group" aria-label="mood">
+  ${[["good","moodGood"],["ok","moodOk"],["tired","moodTired"]].map(([v,k])=>`<button data-mood="${v}" aria-pressed="${S.mood===v}">${t(k)}</button>`).join("")}</div>
+  <p class="small muted">心情會調節建議題量：而家建議一次做 ${moodCount()} 題。隨時可以休息，唔會扣星。</p></div>
+  <div class="card"><h2>✓ ${t("todaySteps")}</h2><ol>${steps.map(s=>`<li>${s}</li>`).join("")}</ol>
+  <p class="small muted">${t("previewNext")}：揀科目 → 睇筆記／做工作紙／玩遊戲，每一步都可以返回同休息。</p></div>
+  <h2>${t("core")}（15）</h2><div class="grid">${core.map(subjCard).join("")}</div>
+  <h2>${t("elective")}</h2><div class="grid">${elec.map(subjCard).join("")}</div>
+  <p class="small muted">${t("contentNote")}</p>`;
+}
+function bindHome(){ $$("[data-go]").forEach(b=>b.onclick=()=>nav(b.dataset.go));
+  $$("[data-mood]").forEach(b=>b.onclick=()=>{S.mood=b.dataset.mood;save();render();toast("收到，題量建議已調節。");}); }
+function subjectHeader(s,tab){
+  const tabs=[["notes","notes"],["checklist","checklist"],["worksheet","worksheet"],["resources","resources"],["dictation","dictation"],["interactive","interactive"]];
+  return `<div class="card" style="border-top:10px solid ${s.color}"><h1><span aria-hidden="true">${esc(s.icon)}</span> ${esc(subjName(s))}</h1>
+  ${s.elective?`<p class="muted">${t("elective")}</p>`:""}
+  <div class="row" role="group" aria-label="${t("grade")}">${[1,2,3].map(g=>`<button data-grade="${g}" aria-pressed="${S.grade===g}">S${g}</button>`).join("")}
+  <button data-go="#/games">🎲 ${esc(s.game.name)}</button><button data-go="#/home">← ${t("home")}</button></div>
+  <div class="tabs" role="tablist">${tabs.map(([id,k])=>`<button class="chip" role="tab" aria-selected="${tab===id}" aria-pressed="${tab===id}" data-go="#/subject/${s.id}/${id}">${t(k)}</button>`).join("")}</div></div>`;
+}
+function kwBold(text,vocab){ let out=esc(text); (vocab||[]).forEach(v=>{ out=out.split(esc(v)).join(`<span class="kw">${esc(v)}</span>`); }); return out; }
+function viewNotes(s){
+  const topics=s.grades[S.grade-1];
+  return subjectHeader(s,"notes")+`<label>${t("search")}<input id="noteSearch" type="search" placeholder="${t("search")}"></label>
+  <div id="noteList">${topics.map(tp=>`<article class="card note" data-search="${esc(tp.title+tp.points.join()+tp.vocab.join())}">
+    <h2>${esc(tp.title)} <span class="small muted">S${S.grade}</span></h2>
+    ${tp.points.map(p=>`<p tabindex="0">• ${kwBold(p,tp.vocab)}</p>`).join("")}
+    <p><b>${t("example")}：</b>${esc(tp.example)}</p>
+    <p><b>${t("mistake")}：</b>${esc(tp.mistake)}</p>
+    <p><b>${t("memory")}：</b>${esc(tp.memory)}</p>
+    <p><b>${t("vocab")}：</b>${tp.vocab.map(esc).join("、")}</p>
+    <div class="row"><button data-read="${esc(tp.title+"。"+tp.points.join("。"))}">🔊 ${t("read")}</button>
+    <button data-stop="1">${t("stop")}</button>
+    <button data-fav="${tp.id}" aria-pressed="${S.favs.includes(tp.id)}">♥ ${t("fav")}</button></div></article>`).join("")}</div>`;
+}
+function viewChecklist(s){
+  const items=s.grades[S.grade-1].flatMap(tp=>tp.points.map(p=>({id:tp.id+"|"+p,label:tp.title+"："+p})));
+  const done=items.filter(i=>S.done[i.id]).length, pct=jqProgress(done,items.length);
+  return subjectHeader(s,"checklist")+`<div class="card"><h2>${t("checklist")} S${S.grade}</h2>
+  <p>${t("progress")}：${done}/${items.length}（${pct}%）唔排名、唔扣分，慢慢嚟。</p>
+  <div class="progress" role="progressbar" aria-valuenow="${pct}" aria-valuemin="0" aria-valuemax="100"><i style="width:${pct}%"></i></div>
+  ${items.map(i=>`<div class="switch-row"><input type="checkbox" data-check="${esc(i.id)}" ${S.done[i.id]?"checked":""} id="c-${esc(i.id)}"><label for="c-${esc(i.id)}">${esc(i.label)}</label></div>`).join("")}</div>`;
+}
+let sheet=null,sheetAns={};
+function viewWorksheet(s){
+  return subjectHeader(s,"worksheet")+`<div class="card no-print"><h2>${t("worksheet")}</h2>
+  <p class="small muted">${t("timerOff")} · 答錯唔扣星，有三級提示 · ${t("scoreNote")}</p>
+  <div class="row"><label>${t("grade")}<select id="wsGrade"><option value="0">${t("all")}</option>${[1,2,3].map(g=>`<option value="${g}" ${S.grade===g?"selected":""}>S${g}</option>`).join("")}</select></label>
+  <label>${t("questionCount")}<select id="wsCount">${[5,10,15,20].map(n=>`<option ${n===moodCount()?"selected":""}>${n}</option>`).join("")}</select></label>
+  <label>${t("difficulty")}<select id="wsDiff"><option value="1">${t("easy")}</option><option value="0" selected>${t("mixed")}</option><option value="2">${t("challenge")}</option></select></label></div>
+  <div class="row"><button class="primary" id="wsGen">${t("start")}</button>
+  <button id="wsPrint">${t("worksheetPrint")}</button><button id="wsAnsPrint">${t("answerPrint")}</button></div></div>
+  <div id="wsArea"></div>`;
+}
+function renderSheet(s,showAns){
+  const area=$("#wsArea"); if(!sheet){area.innerHTML="";return;}
+  area.innerHTML=`<div class="card"><h2>${esc(subjName(s))} ${t("worksheet")}${showAns?"（答案紙）":""}</h2>
+  ${sheet.map((q,i)=>`<div class="q"><p><b>${i+1}. [S${q.grade}・${esc(q.topic)}]</b> ${esc(q.q)}</p>
+    ${q.options.map((o,oi)=>`<button class="opt ${showAns&&oi===q.answer?"correct":""} ${sheetAns[i]===oi&&oi!==q.answer&&showAns?"wrong":""}" data-q="${i}" data-o="${oi}" aria-pressed="${sheetAns[i]===oi}">${"ABCD"[oi]}. ${esc(o)}</button>`).join("")}
+    ${showAns?`<p class="feedback">${sheetAns[i]===q.answer?"✓ "+t("wellDone"):"💡 "+t("tryAgain")} ${esc(q.explain)}</p>`:`<div class="row"><button data-hint="${i}">💡 ${t("hint")}</button><span id="hint-${i}" class="small muted"></span></div>`}
+  </div>`).join("")}
+  ${showAns?"":`<div class="row no-print"><button class="primary" id="wsSubmit">${t("submit")}</button><button data-go="#/calm">${t("rest")}</button></div>`}
+  <div id="wsResult"></div></div>`;
+  $$("#wsArea [data-q]").forEach(b=>b.onclick=()=>{sheetAns[b.dataset.q]=+b.dataset.o;renderSheet(s,false);});
+  $$("#wsArea [data-hint]").forEach(b=>b.onclick=()=>{const q=sheet[+b.dataset.hint];const el=$("#hint-"+b.dataset.hint);
+    const lvl=+(el.dataset.lvl||0)+1; el.dataset.lvl=lvl;
+    el.textContent=lvl===1?`${t("hint1")}：諗下「${q.topic}」嘅重點。`:lvl===2?`${t("hint2")}：${q.explain}`:`${t("hint3")}：正確答案係 ${"ABCD"[q.answer]}，因為 ${q.explain}`;});
+  const sub=$("#wsSubmit"); if(sub)sub.onclick=()=>{
+    const ans=sheet.map((_,i)=>sheetAns[i]); const r=jqGradeWorksheet(sheet,ans);
+    sheet.forEach((q,i)=>{ if(!r.detail[i].ok)addReview(`${subjName(s)}・${q.topic}`); });
+    S.sheetDone++; addStars(r.correct); save();
+    renderSheet(s,true);
+    $("#wsResult").innerHTML=`<p class="feedback">⭐ ${t("wellDone")} 答啱 ${r.correct}/${r.total}，加 ${r.correct} 粒星（只升不跌）。答錯嘅已加入 1/3/7 日重溫清單，唔係標籤，係幫你記得。${t("scoreNote")}</p>`;
+  };
+  bindHome();
+}
+function viewResources(s){
+  const list=JQ_DATA.resources.filter(r=>r.subs==="all"||r.subs.includes(s.id));
+  const kindName={website:"🌐 網站",video:"🎬 影片",image:"🖼 圖片／展覽"};
+  return subjectHeader(s,"resources")+`<p class="muted small">只列已核實官方／非牟利來源；${t("external")}。影片字幕情況以原網站為準，入去前留意標示。</p>
+  <div class="grid">${list.map(r=>`<div class="card"><p><b>${kindName[r.kind]}</b></p><h3>${esc(r.title)}</h3>
+  <p class="small">${t("subjects")}：${esc(subjName(s))} · ${t("grade")}：${r.grades}<br>來源：${esc(r.src)}<br>${esc(r.free)} · ${t("verified")}：${JQ_DATA.verifiedDate}<br>字幕：以原網站標示為準</p>
+  <a class="btn primary" href="${esc(r.url)}" target="_blank" rel="noopener noreferrer">${t("external")} ↗</a></div>`).join("")}</div>`;
+}
+let dictWords=[],dictIdx=0;
+function viewDictation(s){
+  const vocab=s.grades[S.grade-1].flatMap(tp=>tp.vocab);
+  return subjectHeader(s,"dictation")+`<div class="card"><h2>${t("dictation")} — ${esc(subjName(s))} S${S.grade}</h2>
+  <p class="small muted">${t("wordBank")}：${vocab.map(esc).join("、")}</p>
+  <label>${t("dictPaste")}<textarea id="dictText" rows="4" placeholder="例如：${esc(vocab.slice(0,4).join("，"))}"></textarea></label>
+  <div class="row"><button id="dictUseVocab">用本課詞彙</button>
+  <label>朗讀語言<select id="dictLang"><option value="zh-HK">廣東話</option><option value="zh-TW">普通話</option><option value="en-US">English</option></select></label>
+  <button class="primary" id="dictStart">${t("dictStart")}</button></div>
+  <div id="dictArea"></div></div>
+  <div class="card"><h3>${t("scaffold")}</h3><p>開頭：我認為……因為……<br>中間：首先……其次……例如……<br>結尾：總括而言……所以……</p>
+  <p class="small muted">${t("wordBank")}可以撳嚟加入下面作文框（AI 改卷頁都有）。</p>
+  <div class="row">${vocab.slice(0,10).map(v=>`<button data-bank="${esc(v)}">${esc(v)}</button>`).join("")}</div>
+  <label>練習寫一句<textarea id="scaffoldText" rows="3"></textarea></label>
+  <div class="row"><button id="voiceBtn">🎤 ${t("voiceInput")}</button><span id="voiceMsg" class="small muted"></span></div></div>
+  ${soundCheckHTML()}`;
+}
+function renderDict(s){
+  const area=$("#dictArea"); if(!dictWords.length){area.innerHTML="";return;}
+  const w=dictWords[dictIdx];
+  area.innerHTML=`<div class="card game-area"><p>${t("previewNext")}：聽讀音 → 寫低 → 逐字對照。第 ${dictIdx+1}/${dictWords.length} 個</p>
+  <p class="small muted">${t("mask")}：${[...w].map((c,i)=>i===0?esc(c):"＿").join(" ")}</p>
+  <div class="row"><button class="primary" id="dictSpeak">🔊 聽讀音</button><button id="dictSpeakSlow">🐢 慢速</button>
+  <button id="dictReveal">睇答案</button><button data-go="#/calm">${t("rest")}</button></div>
+  <label>你寫嘅答案<input id="dictAns" autocomplete="off"></label>
+  <div class="row"><button class="primary" id="dictCheck">${t("dictCheck")}</button>
+  <button id="dictNext" ${dictIdx>=dictWords.length-1?"disabled":""}>${t("next")}</button><button id="dictSkip">${t("skip")}</button></div>
+  <div id="dictResult"></div></div>`;
+  const lang=$("#dictLang").value;
+  $("#dictSpeak").onclick=()=>speak(w,lang);
+  $("#dictSpeakSlow").onclick=()=>{const old=S.settings.slowRead;S.settings.slowRead=true;speak(w,lang);S.settings.slowRead=old;};
+  $("#dictReveal").onclick=()=>{$("#dictResult").innerHTML=`<p class="feedback">答案：<b>${esc(w)}</b></p>`;};
+  $("#dictCheck").onclick=()=>{ const ans=$("#dictAns").value.trim(); const r=jqCompareDictation(w,ans);
+    if(r.correct===r.total&&!r.extra){addStars(1);$("#dictResult").innerHTML=`<p class="feedback">✓ ${t("wellDone")} 逐字全對，加 1 粒星。</p>`;}
+    else{addReview(`默書・${w}`);$("#dictResult").innerHTML=`<p class="feedback">💡 ${t("tryAgain")} 對啱 ${r.correct}/${r.total} 字：${r.rows.map(x=>x.ok?`<b>${esc(x.ch)}</b>`:`<u>${esc(x.ch)}</u>（你寫：${esc(x.got||"＿")}）`).join(" ")}。已加入 1/3/7 日重溫。</p>`;} };
+  const nx=$("#dictNext"); if(nx)nx.onclick=()=>{dictIdx++;renderDict(s);};
+  $("#dictSkip").onclick=()=>{if(dictIdx<dictWords.length-1){dictIdx++;renderDict(s);}else toast("已經係最後一個，可以休息下。");};
+  bindHome();
+}
+// ---- 小遊戲大廳 + 五類引擎 ----
+let gameFilter={type:"all",grade:"all"};
+function viewGames(){
+  const types=["all","match","order","classify","scenario","sim"];
+  const list=JQ_DATA.subjects.filter(s=>gameFilter.type==="all"||s.game.type===gameFilter.type);
+  return `<h1>🎲 ${t("games")}</h1><p class="muted">${t("timerOff")} · 唔扣分唔排名 · 三級提示 · 隨時休息跳過重玩 · 鍵盤同觸控都玩到，唔使拖拉。</p>
+  <div class="row" role="group" aria-label="${t("filterType")}">${types.map(x=>`<button data-gtype="${x}" aria-pressed="${gameFilter.type===x}">${x==="all"?t("all"):t(x)}</button>`).join("")}</div>
+  <div class="grid" style="margin-top:1rem">${list.map(s=>`<div class="card" style="border-top:10px solid ${s.color}">
+    <p><span aria-hidden="true">${esc(s.icon)}</span> <b>${esc(subjName(s))}</b> <span class="small muted">${s.game.grade} · ${t(s.game.type)}</span></p>
+    <h3>${esc(s.game.name)}</h3><p class="small">${esc(s.game.how)}</p>
+    <p class="small muted">${S.gameDone[s.id]?"✓ 玩過（可以再玩）":"未玩過"}</p>
+    <button class="primary" data-go="#/play/${s.id}">▶ ${t("play")}</button></div>`).join("")}</div>`;
+}
+function gameShell(s,inner){
+  return `<div class="card game-area" style="border-top:10px solid ${s.color}"><h1>🎲 ${esc(s.game.name)}</h1>
+  <p><b>${esc(subjName(s))}</b> · ${s.game.grade} · ${t(s.game.type)} · ${t("timerOff")}</p>
+  <p>${esc(s.game.how)}</p><p class="small muted">${t("previewNext")}：完成後會有溫和回饋同星星，答錯唔扣分，可以睇提示再試。</p>
+  <div class="row"><button data-go="#/games">← ${t("games")}</button><button data-go="#/calm">${t("rest")}</button>
+  <button id="gHint">💡 ${t("hint")}</button><span id="gHintText" class="small muted"></span></div>
+  <div id="gArea">${inner}</div><div id="gResult" aria-live="polite"></div></div>`;
+}
+function gameFinish(s,correct,total,reviewLabel){
+  S.gameDone[s.id]=true; addStars(correct); if(correct<total)addReview(reviewLabel); save();
+  $("#gResult").innerHTML=`<p class="feedback">⭐ ${t("wellDone")} 完成 ${correct}/${total}，加 ${correct} 粒星（只升不跌）。${correct<total?"未完成嘅部分已加入 1/3/7 日重溫，慢慢嚟。":"全部完成，好叻！"}
+  <br><button class="primary" onclick="render()">${t("replay")}</button> <button data-go="#/games">${t("games")}</button></p>`; bindHome();
+}
+function viewPlay(s){
+  const g=s.game;
+  if(g.type==="match"){
+    const rights=jqShuffle(g.pairs.map(p=>p[1]));
+    return gameShell(s,`<div class="match-grid"><div>${g.pairs.map((p,i)=>`<button class="pick" data-left="${i}" aria-pressed="false">${esc(p[0])}</button>`).join("")}</div>
+    <div>${rights.map(r=>`<button class="pick" data-right="${esc(r)}" aria-pressed="false">${esc(r)}</button>`).join("")}</div></div>
+    <p id="matchMsg" class="feedback">先點左邊，再點右邊配對。</p>`);
+  }
+  if(g.type==="order"){
+    const shuffled=jqShuffle(g.items.map((_,i)=>i));
+    return gameShell(s,`<p class="small muted">用 ↑ ↓ 掣調整次序（唔使拖拉），排好撳檢查。</p>
+    <div id="orderList">${shuffled.map(idx=>`<div class="switch-row" data-idx="${idx}"><span style="flex:1">${esc(g.items[idx])}</span>
+    <button data-up aria-label="上移">↑</button><button data-down aria-label="下移">↓</button></div>`).join("")}</div>
+    <button class="primary" id="orderCheck">${t("check")}</button>`);
+  }
+  if(g.type==="classify"){
+    return gameShell(s,`${g.items.map((it,i)=>`<div class="switch-row"><span style="flex:1">${esc(it[0])}</span>
+    ${g.cats.map((c,ci)=>`<button class="pick" data-item="${i}" data-cat="${ci}" aria-pressed="false">${esc(c)}</button>`).join("")}</div>`).join("")}
+    <button class="primary" id="classCheck">${t("check")}</button>`);
+  }
+  if(g.type==="scenario"){
+    return gameShell(s,g.scenes.map((sc,i)=>`<div class="q"><p><b>${i+1}. ${esc(sc[0])}</b></p>
+    ${sc[1].map((o,oi)=>`<button class="opt" data-scene="${i}" data-opt="${oi}" aria-pressed="false">${esc(o[0])}</button>`).join("")}
+    <p id="sceneFb-${i}" class="small muted"></p></div>`).join("")+`<button class="primary" id="sceneCheck">${t("check")}</button>`);
+  }
+  // sim
+  return gameShell(s,`${g.sliders.map((sl,i)=>`<label>${esc(sl[0])}：<output id="simOut-${i}">${sl[1]}</output>
+    <input type="range" id="sim-${i}" min="${sl[2]}" max="${sl[3]}" step="${g.budget>50?10:1}" value="${sl[1]}" aria-label="${esc(sl[0])}"></label>`).join("")}
+    <p>總數：<b id="simTotal"></b> / ${g.budget}</p><div class="progress"><i id="simBar"></i></div>
+    <p id="simMsg" class="feedback"></p><button class="primary" id="simCheck">${t("check")}</button>`);
+}
+function bindPlay(s){
+  const g=s.game; bindHome();
+  let hintLvl=0; const hb=$("#gHint"); if(hb)hb.onclick=()=>{hintLvl++;
+    $("#gHintText").textContent=hintLvl===1?`${t("hint1")}：${g.how}`:hintLvl===2?`${t("hint2")}：慢慢嚟，逐個諗，唔使急。`:`${t("hint3")}：可以先做你最有信心嗰個，其餘逐個排除。`;};
+  if(g.type==="match"){
+    let selLeft=null,matched=0; const picks={};
+    $$("[data-left]").forEach(b=>b.onclick=()=>{selLeft=+b.dataset.left;$$("[data-left]").forEach(x=>x.setAttribute("aria-pressed",x===b));});
+    $$("[data-right]").forEach(b=>b.onclick=()=>{
+      if(selLeft===null){$("#matchMsg").textContent="先點左邊一個詞語。";return;}
+      picks[selLeft]=b.dataset.right;
+      const ok=g.pairs[selLeft][1]===b.dataset.right;
+      if(ok){matched++;b.classList.add("done");b.disabled=true;const lb=$(`[data-left="${selLeft}"]`);lb.classList.add("done");lb.disabled=true;
+        $("#matchMsg").textContent=`✓ 配對成功！已配 ${matched}/${g.pairs.length}`;selLeft=null;
+        if(matched===g.pairs.length)gameFinish(s,matched,g.pairs.length,`${subjName(s)}遊戲・${g.name}`);}
+      else{$("#matchMsg").textContent="💡 好接近，呢兩個唔係一對，再諗下意思。唔扣分。";addReview(`${subjName(s)}遊戲・${g.name}`);}
+    });
+  }
+  if(g.type==="order"){
+    $$("#orderList [data-up]").forEach(b=>b.onclick=()=>{const r=b.closest("[data-idx]");if(r.previousElementSibling)r.parentNode.insertBefore(r,r.previousElementSibling);});
+    $$("#orderList [data-down]").forEach(b=>b.onclick=()=>{const r=b.closest("[data-idx]");if(r.nextElementSibling)r.parentNode.insertBefore(r.nextElementSibling,r);});
+    $("#orderCheck").onclick=()=>{const order=$$("#orderList [data-idx]").map(r=>+r.dataset.idx);
+      const res=jqCheckOrder(g.items,order);const correct=res.filter(r=>r.ok).length;
+      $$("#orderList [data-idx]").forEach((r,i)=>r.classList.toggle("done",res[i].ok));
+      if(correct===g.items.length)gameFinish(s,correct,g.items.length,`${subjName(s)}遊戲・${g.name}`);
+      else $("#gResult").innerHTML=`<p class="feedback">💡 有 ${correct}/${g.items.length} 個位置啱。綠色框係啱嘅，調整其他再檢查，唔扣分。</p>`;};
+  }
+  if(g.type==="classify"){
+    const picks={};
+    $$("[data-item]").forEach(b=>b.onclick=()=>{picks[b.dataset.item]=+b.dataset.cat;
+      $$(`[data-item="${b.dataset.item}"]`).forEach(x=>x.setAttribute("aria-pressed",x===b));});
+    $("#classCheck").onclick=()=>{const res=jqCheckClassify(g.items,picks);const correct=res.filter(r=>r.ok).length;
+      if(correct===g.items.length)gameFinish(s,correct,g.items.length,`${subjName(s)}遊戲・${g.name}`);
+      else{$("#gResult").innerHTML=`<p class="feedback">💡 分啱 ${correct}/${g.items.length}。諗下每項嘅特性再試，唔扣分。</p>`;addReview(`${subjName(s)}遊戲・${g.name}`);}};
+  }
+  if(g.type==="scenario"){
+    const picks={};
+    $$("[data-scene]").forEach(b=>b.onclick=()=>{const i=+b.dataset.scene,oi=+b.dataset.opt;picks[i]=oi;
+      $$(`[data-scene="${i}"]`).forEach(x=>x.setAttribute("aria-pressed",x===b));
+      $("#sceneFb-"+i).textContent=g.scenes[i][1][oi][2];});
+    $("#sceneCheck").onclick=()=>{let correct=0;g.scenes.forEach((sc,i)=>{if(picks[i]!=null&&sc[1][picks[i]][1])correct++;});
+      gameFinish(s,correct,g.scenes.length,`${subjName(s)}遊戲・${g.name}`);};
+  }
+  if(g.type==="sim"){
+    const upd=()=>{const vals=g.sliders.map((_,i)=>+$("#sim-"+i).value);
+      vals.forEach((v,i)=>$("#simOut-"+i).textContent=v);
+      const total=vals.reduce((a,b)=>a+b,0);$("#simTotal").textContent=total;
+      $("#simBar").style.width=Math.min(100,total/g.budget*100)+"%";
+      const r=jqCheckSim(g,vals);
+      $("#simMsg").textContent=r.ok?"✓ 達到目標！撳檢查完成。":r.msgs.includes("over")?"總數超過預算，試下減少一啲。":"仲未達到目標，調整下各項份量。";
+      return r;};
+    g.sliders.forEach((_,i)=>$("#sim-"+i).addEventListener("input",upd)); upd();
+    $("#simCheck").onclick=()=>{const r=upd(); if(r.ok)gameFinish(s,3,3,`${subjName(s)}遊戲・${g.name}`);
+      else{$("#gResult").innerHTML=`<p class="feedback">💡 ${t("tryAgain")} 睇下上面提示再調整。</p>`;addReview(`${subjName(s)}遊戲・${g.name}`);}};
+  }
+}
+// ---- 其他頁面 ----
+function viewReview(){
+  const today=new Date().toISOString().slice(0,10);
+  const list=S.review.slice().sort((a,b)=>a.date.localeCompare(b.date));
+  return `<h1>↻ ${t("review")}</h1><p class="muted">錯題同默書錯字會喺 1／3／7 日後提醒重溫。呢個唔係「弱項」標籤，係幫記憶嘅節奏。</p>
+  ${list.length?`<div class="card"><table><tr><th>內容</th><th>重溫日期</th><th>階段</th><th></th></tr>
+  ${list.map((r,i)=>`<tr><td>${esc(r.label)}</td><td>${r.date}${r.date<=today?"（今日或之前）":""}</td><td>${r.stage} 日</td>
+  <td><button data-review-done="${i}">✓ 完成</button></td></tr>`).join("")}</table></div>`:`<div class="card"><p>暫時未有重溫項目。做工作紙、默書或玩遊戲之後，答錯嘅會自動加入。</p></div>`}`;
+}
+function viewCalm(){
+  return `<div class="card calm"><h1>🌿 ${t("calm")}</h1><p>${t("previewNext")}：跟住圓圈慢慢呼吸，幾時停都可以，之後返去學習或者休息。</p>
+  <div class="breath" aria-hidden="true"></div><p><b>${t("breathe")}</b>：吸氣 4 秒…停 2 秒…呼氣 6 秒，重複幾次。</p>
+  <div class="row" style="justify-content:center"><button id="calmTimer">⏱ 休息 1 分鐘</button><span id="calmMsg"></span>
+  <button class="primary" data-go="#/home">返${t("home")}</button></div></div>`;
+}
+function senToggles(){
+  const extra=[["slowRead","slowRead"],["soundOff","soundOff"],["restReminder","restReminder"],["previewNext","previewNext"],["easyFont","easyfont"]];
+  const rows=SEN.map(([k])=>`<div class="switch-row"><input type="checkbox" id="sen-${k}" data-sen="${k}" ${S.settings[k]?"checked":""}>
+    <label for="sen-${k}">我需要：${t(SEN_LABEL[k])}</label></div>`).join("");
+  const rows2=extra.map(([k,lk])=>`<div class="switch-row"><input type="checkbox" id="sen-${k}" data-sen="${k}" ${S.settings[k]?"checked":""}>
+    <label for="sen-${k}">我需要：${lk==="easyfont"?"易讀字體":t(lk)}</label></div>`).join("");
+  return rows+rows2;
+}
+function viewSupport(){
+  return `<h1>♥ ${t("support")}</h1><p class="muted">按你需要揀，可以多選，唔使解釋原因。選擇只存呢部裝置，隨時改。開關即時生效。</p>
+  <div class="card"><h2>讀寫支援</h2>${senToggles()}</div>
+  <div class="card"><h2>專注與低刺激</h2><p>專注模式會收起首頁干擾、一屏一件事；減少動畫、柔和配色、預告下一步、固定導航唔亂跳；音效預設細聲，可全關；休息提醒可關、唔懲罰。</p>
+  <div class="row"><button data-go="#/calm">🌿 ${t("calm")}</button><button data-go="#/home">${t("todaySteps")}</button></div></div>
+  ${soundCheckHTML()}`;
+}
+function viewSettings(){
+  return `<h1>⚙ ${t("settings")}</h1>
+  <div class="card"><h2>語言 Language</h2><div class="row">${[["zh-Hant","繁體中文"],["zh-Hans","简体中文"],["en","English"]].map(([v,n])=>`<button data-lang="${v}" aria-pressed="${S.lang===v}">${n}</button>`).join("")}</div>
+  <p class="small muted">${t("contentNote")}</p>
+  <h2>模式</h2><div class="row"><button data-mode="general" aria-pressed="${S.mode==="general"}">${t("general")}（大字大掣少步驟）</button>
+  <button data-mode="advanced" aria-pressed="${S.mode==="advanced"}">${t("advanced")}（功能齊全）</button></div>
+  <h2>${t("fontSize")}</h2><div class="row"><button data-font="normal">標準</button><button data-font="big">${t("bigText")}</button></div></div>
+  <div class="card"><h2>♥ ${t("support")}</h2>${senToggles()}</div>
+  ${soundCheckHTML()}
+  <div class="card"><h2>備份</h2><p class="small muted">資料只存裝置。匯出剔除 AI Key。</p>
+  <div class="row"><button id="expBtn">${t("export")}</button><label class="btn">${t("import")}<input type="file" id="impFile" accept=".json" hidden></label></div>
+  <p class="small muted">${t("version")} 1.0.0 · ${t("noAds")} · ${t("offline")}</p></div>`;
+}
+function viewParent(){
+  const doneCount=Object.values(S.done).filter(Boolean).length;
+  const gamesPlayed=Object.keys(S.gameDone).length;
+  const supportOn=Object.entries(S.settings).filter(([,v])=>v).map(([k])=>k);
+  const need=[...new Set(S.review.map(r=>r.label))].slice(0,8);
+  return `<h1>▤ ${t("parent")}</h1><p class="muted">${t("parentNote")}</p>
+  <div class="card"><h2>${t("completed")}</h2><table>
+  <tr><td>成就星（只升不跌）</td><td>${S.stars}</td></tr>
+  <tr><td>學習重點已剔</td><td>${doneCount} 項</td></tr>
+  <tr><td>完成工作紙</td><td>${S.sheetDone} 份</td></tr>
+  <tr><td>玩過小遊戲</td><td>${gamesPlayed} / 17 科</td></tr>
+  <tr><td>收藏筆記</td><td>${S.favs.length} 篇</td></tr></table>
+  <h2>${t("needPractice")}</h2>${need.length?`<ul>${need.map(n=>`<li>${esc(n)}</li>`).join("")}</ul>`:"<p>暫時未有，繼續保持。</p>"}
+  <h2>${t("usedSupport")}</h2><p>${supportOn.length?supportOn.map(esc).join("、"):"未開啟特別設定"}</p>
+  <div class="row no-print"><button class="primary" onclick="window.print()">🖨 ${t("print")}</button>
+  <button id="expBtn2">${t("export")}（剔除 Key）</button></div></div>`;
+}
+function viewAI(){
+  const slots=[0,1,2,3,4].map(i=>{const k=S.apiKeys[i]||{};
+    return `<div class="card"><h3>槽 ${i+1}</h3>
+    <label>供應商<select id="aiProv-${i}">
+    ${[["ollama","Ollama（本地，私隱優先）"],["lmstudio","LM Studio（本地，私隱優先）"],["openai","OpenAI 相容 API"],["gemini","Google Gemini"],["custom","自訂 OpenAI 相容端點"]].map(([v,n])=>`<option value="${v}" ${k.provider===v?"selected":""}>${n}</option>`).join("")}</select></label>
+    <label>端點 URL<input id="aiUrl-${i}" value="${esc(k.url||"")}" placeholder="本地例：http://localhost:11434"></label>
+    <label>模型<input id="aiModel-${i}" value="${esc(k.model||"")}" placeholder="例：llama3.1"></label>
+    <label>API Key（本地可留空）<input id="aiKey-${i}" type="password" value="${esc(k.key||"")}" autocomplete="off"></label></div>`;}).join("");
+  return `<h1>✦ ${t("ai")}</h1><p class="muted">${t("keyNote")}</p>
+  <div class="card"><h2>${t("writing")}</h2>
+  <label>作文／開放題答案<textarea id="aiText" rows="7" placeholder="貼上答案（唔好寫姓名學校）"></textarea></label>
+  <label>${t("keywords")}<input id="aiKw" placeholder="例：環保,回收,責任"></label>
+  <div class="row"><button class="primary" id="localCheckBtn">${t("localCheck")}</button>
+  <button id="aiPreviewBtn">${t("previewSend")}</button></div>
+  <div id="aiResult"></div></div>
+  <h2>${t("byok")}</h2><p class="small muted">申請先揀免費唔綁卡；本地 Ollama／LM Studio 完全本機唔上傳（要自己電腦運行模型，硬件同模型大小按官方說明）。真 Key 未驗證前唔會扮成功。</p>
+  ${slots}<div class="row"><button class="primary" id="aiSave">${t("save")} Key 設定（只存裝置）</button></div>`;
+}
+function bindCommon(){
+  bindHome(); bindSound(document);
+  $$("[data-grade]").forEach(b=>b.onclick=()=>{S.grade=+b.dataset.grade;save();render();});
+  $$("[data-sen]").forEach(c=>c.onchange=()=>{S.settings[c.dataset.sen]=c.checked;save();applySettings();toast("設定已生效："+c.dataset.sen);});
+  $$("[data-lang]").forEach(b=>b.onclick=()=>{S.lang=b.dataset.lang;save();applySettings();render();});
+  $$("[data-mode]").forEach(b=>b.onclick=()=>{S.mode=b.dataset.mode;save();applySettings();render();});
+  $$("[data-font]").forEach(b=>b.onclick=()=>{S.settings.bigText=b.dataset.font==="big";save();applySettings();render();});
+  const exp=()=>{const blob=new Blob([JSON.stringify(jqStripKeys(S),null,2)],{type:"application/json"});
+    const a=document.createElement("a");a.href=URL.createObjectURL(blob);a.download="juniorquest-backup.json";a.click();};
+  const e1=$("#expBtn"); if(e1)e1.onclick=exp; const e2=$("#expBtn2"); if(e2)e2.onclick=exp;
+  const imp=$("#impFile"); if(imp)imp.onchange=()=>{const f=imp.files[0];if(!f)return;f.text().then(txt=>{
+    try{const data=jqStripKeys(JSON.parse(txt));const keys=S.apiKeys;S=Object.assign(S,data);S.apiKeys=keys;save();applySettings();render();toast("匯入完成（Key 保留本機原有）。");}
+    catch(e){toast("匯入失敗：檔案格式唔啱。");}});};
+}
+function bindSubject(s,tab){
+  bindCommon();
+  if(tab==="notes"){
+    const inp=$("#noteSearch"); inp.oninput=()=>{const q=inp.value.trim();
+      $$("#noteList .note").forEach(n=>n.style.display=!q||n.dataset.search.includes(q)?"":"none");};
+    $$("[data-read]").forEach(b=>b.onclick=()=>speak(b.dataset.read,s.id==="eng"?"en-US":s.id==="pth"?"zh-TW":"zh-HK"));
+    $$("[data-stop]").forEach(b=>b.onclick=stopSpeak);
+    $$("[data-fav]").forEach(b=>b.onclick=()=>{const id=b.dataset.fav;
+      S.favs=S.favs.includes(id)?S.favs.filter(x=>x!==id):[...S.favs,id];save();b.setAttribute("aria-pressed",S.favs.includes(id));});
+  }
+  if(tab==="checklist")$$("[data-check]").forEach(c=>c.onchange=()=>{S.done[c.dataset.check]=c.checked;save();render();});
+  if(tab==="worksheet"){
+    $("#wsGen").onclick=()=>{sheet=jqMakeWorksheet(JQ_DATA.questions,s.id,+$("#wsGrade").value,+$("#wsCount").value,+$("#wsDiff").value);
+      sheetAns={};renderSheet(s,false);toast(`已生成 ${sheet.length} 題，慢慢做。`);};
+    $("#wsPrint").onclick=()=>{if(!sheet){toast("先生成工作紙。");return;}renderSheet(s,false);window.print();};
+    $("#wsAnsPrint").onclick=()=>{if(!sheet){toast("先生成工作紙。");return;}renderSheet(s,true);window.print();};
+  }
+  if(tab==="dictation"){
+    $("#dictUseVocab").onclick=()=>{$("#dictText").value=s.grades[S.grade-1].flatMap(tp=>tp.vocab).join("，");};
+    $("#dictStart").onclick=()=>{dictWords=jqSplitDictation($("#dictText").value);
+      if(!dictWords.length){toast("先貼上默書範圍，或用本課詞彙。");return;} dictIdx=0;renderDict(s);};
+    $$("[data-bank]").forEach(b=>b.onclick=()=>{$("#scaffoldText").value+=b.dataset.bank;});
+    $("#voiceBtn").onclick=()=>{const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
+      if(!SR){$("#voiceMsg").textContent=t("voiceUnsupported");return;}
+      const r=new SR();r.lang="zh-HK";r.onresult=e=>{$("#scaffoldText").value+=e.results[0][0].transcript;};
+      r.onerror=()=>{$("#voiceMsg").textContent=t("voiceUnsupported");};r.start();$("#voiceMsg").textContent="聆聽中…";};
+  }
+  if(tab==="interactive"){ /* 遊戲入口喺 header 同下面 */ }
+}
+function bindAI(){
+  bindCommon();
+  $("#localCheckBtn").onclick=()=>{const kw=$("#aiKw").value.split(/[,，]/).map(x=>x.trim()).filter(Boolean);
+    const r=jqLocalWritingCheck($("#aiText").value,kw);
+    $("#aiResult").innerHTML=`<p class="feedback">${t("localCheck")}：${t("chars")} ${r.chars} · ${t("paras")} ${r.paras} · ${t("sentences")} ${r.sentences} · 關鍵詞覆蓋 ${r.keywordHits.length}/${r.keywordTotal}${r.keywordHits.length?"（"+r.keywordHits.map(esc).join("、")+"）":""}。<br>結構提示：${r.paras>=3?"有分段，幾好。":"試下分開頭、中間、結尾三段。"} ${t("scoreNote")}</p>`;};
+  $("#aiSave").onclick=()=>{S.apiKeys=[0,1,2,3,4].map(i=>({provider:$("#aiProv-"+i).value,url:$("#aiUrl-"+i).value.trim(),model:$("#aiModel-"+i).value.trim(),key:$("#aiKey-"+i).value.trim()}));
+    save();toast("已儲存（只存裝置）。");};
+  $("#aiPreviewBtn").onclick=()=>{
+    const text=$("#aiText").value;
+    if(jqDetectPersonal(text)){$("#aiResult").innerHTML=`<p class="feedback">⚠ ${t("personalWarn")}</p>`;return;}
+    const slot=S.apiKeys.find(k=>k&&(k.url||k.key));
+    $("#aiResult").innerHTML=`<div class="card"><h3>${t("previewSend")}</h3>
+    <p class="small">將傳送以下內容去：${slot?esc(slot.provider)+" "+esc(slot.url||"(預設端點)"):"（未設定 Key，將用本機檢查）"}</p>
+    <pre style="white-space:pre-wrap">${esc(text.slice(0,2000))}</pre>
+    <div class="row"><button class="primary" id="aiSendBtn">確認傳送</button><button onclick="document.querySelector('#aiResult').innerHTML=''">取消</button></div></div>`;
+    $("#aiSendBtn").onclick=async()=>{
+      if(!slot){$("#localCheckBtn").click();$("#aiResult").innerHTML+=`<p class="feedback">${t("aiFail")}</p>`;return;}
+      try{
+        const base=(slot.url||"").replace(/\/$/,"");
+        const url=slot.provider==="ollama"?base+"/api/generate":base+"/v1/chat/completions";
+        const ctrl=new AbortController();setTimeout(()=>ctrl.abort(),15000);
+        const res=await fetch(url,{method:"POST",signal:ctrl.signal,headers:{"Content-Type":"application/json",...(slot.key?{Authorization:"Bearer "+slot.key}:{})},
+          body:JSON.stringify(slot.provider==="ollama"?{model:slot.model||"llama3.1",prompt:"請用繁體中文俾溫和改進建議，唔好俾分數：\n"+text,stream:false}
+            :{model:slot.model||"gpt-4o-mini",messages:[{role:"user",content:"請用繁體中文俾溫和改進建議，唔好俾分數：\n"+text}]})});
+        if(!res.ok)throw new Error(res.status);
+        const data=await res.json();
+        const out=data.response||data.choices?.[0]?.message?.content||JSON.stringify(data).slice(0,1000);
+        $("#aiResult").innerHTML=`<p class="feedback">AI 回覆（只作參考，唔係學校分數）：<br>${esc(out)}</p>`;
+      }catch(e){$("#localCheckBtn").click();$("#aiResult").innerHTML+=`<p class="feedback">${t("aiFail")}</p>`;}
+    };
+  };
+}
+function render(){
+  applySettings();
+  const hash=location.hash||"#/home"; const parts=hash.replace("#/","").split("/");
+  const app=$("#app"); let html="";
+  if(parts[0]==="subject"&&subj(parts[1])){
+    const s=subj(parts[1]),tab=parts[2]||"notes";
+    if(tab==="notes")html=viewNotes(s);
+    else if(tab==="checklist")html=viewChecklist(s);
+    else if(tab==="worksheet")html=viewWorksheet(s);
+    else if(tab==="resources")html=viewResources(s);
+    else if(tab==="dictation")html=viewDictation(s);
+    else if(tab==="interactive")html=subjectHeader(s,"interactive")+`<div class="card"><h2>🎲 ${esc(s.game.name)}</h2><p>${esc(s.game.how)}</p><button class="primary" data-go="#/play/${s.id}">▶ ${t("play")}</button></div>`;
+    app.innerHTML=html; bindSubject(s,tab);
+  } else if(parts[0]==="games"){ app.innerHTML=viewGames(); bindCommon();
+    $$("[data-gtype]").forEach(b=>b.onclick=()=>{gameFilter.type=b.dataset.gtype;render();});
+  } else if(parts[0]==="play"&&subj(parts[1])){ const s=subj(parts[1]); app.innerHTML=viewPlay(s); bindPlay(s); }
+  else if(parts[0]==="review"){ app.innerHTML=viewReview(); bindCommon();
+    $$("[data-review-done]").forEach(b=>b.onclick=()=>{S.review.splice(+b.dataset.reviewDone,1);addStars(1);save();render();}); }
+  else if(parts[0]==="calm"){ app.innerHTML=viewCalm(); bindCommon();
+    const cb=$("#calmTimer"); if(cb)cb.onclick=()=>{let n=60;$("#calmMsg").textContent="休息中…"+n+" 秒";
+      const iv=setInterval(()=>{n--;if(n<=0){clearInterval(iv);$("#calmMsg").textContent="休息完，慢慢返嚟。";}else $("#calmMsg").textContent="休息中…"+n+" 秒";},1000);}; }
+  else if(parts[0]==="support"){ app.innerHTML=viewSupport(); bindCommon(); }
+  else if(parts[0]==="settings"){ app.innerHTML=viewSettings(); bindCommon(); }
+  else if(parts[0]==="parent"){ app.innerHTML=viewParent(); bindCommon(); }
+  else if(parts[0]==="ai"){ app.innerHTML=viewAI(); bindAI(); }
+  else { app.innerHTML=viewHome(); bindCommon(); }
+  document.title=t("app")+" JuniorQuest HK";
+  if(S.settings.restReminder&&!sessionStorage.getItem("jq_rest_shown")){sessionStorage.setItem("jq_rest_shown","1");
+    setTimeout(()=>toast("溫和提醒：學一陣記得休息飲水，唔會扣分。"),60000);}
+}
+if("serviceWorker" in navigator&&location.protocol.startsWith("http")){navigator.serviceWorker.register("sw.js").catch(()=>{});}
+// 測試/分享參數：?sen=bigText,contrast,reduceMotion&lang=en
+try{const qp=new URLSearchParams(location.search);
+ if(qp.get("sen"))qp.get("sen").split(",").forEach(k=>S.settings[k]=true);
+ if(qp.get("lang"))S.lang=qp.get("lang");}catch(e){}
+render();
+// E2E 自檢（?selftest=1）：結果寫入 DOM 俾無頭瀏覽器讀
+if(location.search.includes("selftest")){
+  const out=[];const ok=(n,c)=>out.push((c?"PASS ":"FAIL ")+n);
+  ok("subjects17",JQ_DATA.subjects.length===17);
+  ok("notes153",JQ_DATA.subjects.every(s=>s.grades.length===3&&s.grades.every(g=>g.length===3)));
+  ok("questions612",JQ_DATA.questions.length===612);
+  ok("games17",JQ_DATA.subjects.every(s=>s.game&&s.game.name));
+  ok("overflow",document.documentElement.scrollWidth<=window.innerWidth+1);
+  ok("i18nKeys",Object.keys(JQ_I18N["zh-Hant"]).length===Object.keys(JQ_I18N.en).length);
+  const d=document.createElement("div");d.id="selftest";d.textContent=out.join(" | ")+" | width="+window.innerWidth+" scrollW="+document.documentElement.scrollWidth;
+  document.body.appendChild(d);
+}
