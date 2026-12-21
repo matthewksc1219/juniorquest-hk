@@ -62,3 +62,9 @@ table{border-collapse:collapse;width:100%}th,td{border:1.5px solid var(--border)
  .hero{padding:.9rem}.hero h1{font-size:1.3rem}
  footer.bottom button{font-size:.82rem;padding:.3rem .15rem;line-height:1.25;min-height:56px}
 }
+
+/* v1.1 */
+canvas#qrCanvas{max-width:220px;width:100%;height:auto;border:2px solid var(--border);border-radius:8px;background:#fff}
+pre{font-family:inherit;background:var(--surface);border:2px solid var(--border);border-radius:12px;padding:.8rem;overflow-wrap:anywhere}
+input[type=date]{min-height:56px}
+@media print{canvas#qrCanvas{border:none}}

@@ -2,7 +2,7 @@
 const $=s=>document.querySelector(s), $$=s=>[...document.querySelectorAll(s)];
 const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 let S; try{S=JSON.parse(localStorage.getItem("jq_state")||"{}")}catch(e){S={}}
-S=Object.assign({lang:"zh-Hant",mode:"general",grade:1,mood:"",stars:0,favs:[],done:{},review:[],settings:{},apiKeys:[],gameDone:{},sheetDone:0},S);
+S=Object.assign({lang:"zh-Hant",mode:"general",grade:1,mood:"",stars:0,favs:[],done:{},review:[],settings:{},apiKeys:[],gameDone:{},sheetDone:0,planner:{date:"",subjects:[]},cards:{},activity:[],game2Done:{}},S);
 const save=()=>localStorage.setItem("jq_state",JSON.stringify(S));
 const t=k=>(JQ_I18N[S.lang]&&JQ_I18N[S.lang][k])||JQ_I18N["zh-Hant"][k]||k;
 const subj=id=>JQ_DATA.subjects.find(s=>s.id===id);
@@ -69,7 +69,8 @@ function viewHome(){
   return `<section class="hero"><h1>${t("app")} JuniorQuest HK</h1><p>${t("tagline")}</p>
   <p>⭐ ${t("stars")}：<b>${S.stars}</b> · ${t("noAds")} · ${t("offline")}</p>
   <div class="row"><button class="primary" data-go="#/games">🎲 ${t("games")}</button>
-  <button data-go="#/support">♥ ${t("support")}</button><button data-go="#/ai">✦ ${t("ai")}</button></div></section>
+  <button data-go="#/support">♥ ${t("support")}</button><button data-go="#/ai">✦ ${t("ai")}</button></div>
+  <div class="row"><button data-go="#/planner">🗓 ${t("planner")}</button><button data-go="#/flashcards">🃏 ${t("flashcards")}</button><button data-go="#/search">🔎 ${t("searchAll")}</button><button data-go="#/teacher">🧑‍🏫 ${t("teacher")}</button></div></section>
   <div class="card hide-focus"><h2>${t("mood")}</h2><div class="row" role="group" aria-label="mood">
   ${[["good","moodGood"],["ok","moodOk"],["tired","moodTired"]].map(([v,k])=>`<button data-mood="${v}" aria-pressed="${S.mood===v}">${t(k)}</button>`).join("")}</div>
   <p class="small muted">心情會調節建議題量：而家建議一次做 ${moodCount()} 題。隨時可以休息，唔會扣星。</p></div>
@@ -100,6 +101,7 @@ function viewNotes(s){
     <p><b>${t("mistake")}：</b>${esc(tp.mistake)}</p>
     <p><b>${t("memory")}：</b>${esc(tp.memory)}</p>
     <p><b>${t("vocab")}：</b>${tp.vocab.map(esc).join("、")}</p>
+    ${S.lang!=="zh-Hant"&&tp.summary?`<p class="feedback"><b>${t("summary")}：</b>${esc(tp.summary[S.lang]||"")}</p>`:""}
     <div class="row"><button data-read="${esc(tp.title+"。"+tp.points.join("。"))}">🔊 ${t("read")}</button>
     <button data-stop="1">${t("stop")}</button>
     <button data-fav="${tp.id}" aria-pressed="${S.favs.includes(tp.id)}">♥ ${t("fav")}</button></div></article>`).join("")}</div>`;
@@ -139,7 +141,7 @@ function renderSheet(s,showAns){
   const sub=$("#wsSubmit"); if(sub)sub.onclick=()=>{
     const ans=sheet.map((_,i)=>sheetAns[i]); const r=jqGradeWorksheet(sheet,ans);
     sheet.forEach((q,i)=>{ if(!r.detail[i].ok)addReview(`${subjName(s)}・${q.topic}`); });
-    S.sheetDone++; addStars(r.correct); save();
+    S.sheetDone++; addStars(r.correct); save(); logActivity("worksheet",subjName(s));
     renderSheet(s,true);
     $("#wsResult").innerHTML=`<p class="feedback">⭐ ${t("wellDone")} 答啱 ${r.correct}/${r.total}，加 ${r.correct} 粒星（只升不跌）。答錯嘅已加入 1/3/7 日重溫清單，唔係標籤，係幫你記得。${t("scoreNote")}</p>`;
   };
@@ -147,10 +149,10 @@ function renderSheet(s,showAns){
 }
 function viewResources(s){
   const list=JQ_DATA.resources.filter(r=>r.subs==="all"||r.subs.includes(s.id));
-  const kindName={website:"🌐 網站",video:"🎬 影片",image:"🖼 圖片／展覽"};
+  const kindName={website:"🌐 網站",video:"🎬 影片",image:"🖼 圖片／展覽",interactive:"🕹 互動學習"};
   return subjectHeader(s,"resources")+`<p class="muted small">只列已核實官方／非牟利來源；${t("external")}。影片字幕情況以原網站為準，入去前留意標示。</p>
   <div class="grid">${list.map(r=>`<div class="card"><p><b>${kindName[r.kind]}</b></p><h3>${esc(r.title)}</h3>
-  <p class="small">${t("subjects")}：${esc(subjName(s))} · ${t("grade")}：${r.grades}<br>來源：${esc(r.src)}<br>${esc(r.free)} · ${t("verified")}：${JQ_DATA.verifiedDate}<br>字幕：以原網站標示為準</p>
+  <p class="small">${t("subjects")}：${esc(subjName(s))} · ${t("grade")}：${r.grades}<br>來源：${esc(r.src)}<br>${esc(r.free)} · ${t("verified")}：${esc(r.verified||JQ_DATA.verifiedDate)}<br>字幕：${esc(r.subsNote||"以原網站標示為準")}</p>
   <a class="btn primary" href="${esc(r.url)}" target="_blank" rel="noopener noreferrer">${t("external")} ↗</a></div>`).join("")}</div>`;
 }
 let dictWords=[],dictIdx=0;
@@ -186,7 +188,7 @@ function renderDict(s){
   $("#dictSpeakSlow").onclick=()=>{const old=S.settings.slowRead;S.settings.slowRead=true;speak(w,lang);S.settings.slowRead=old;};
   $("#dictReveal").onclick=()=>{$("#dictResult").innerHTML=`<p class="feedback">答案：<b>${esc(w)}</b></p>`;};
   $("#dictCheck").onclick=()=>{ const ans=$("#dictAns").value.trim(); const r=jqCompareDictation(w,ans);
-    if(r.correct===r.total&&!r.extra){addStars(1);$("#dictResult").innerHTML=`<p class="feedback">✓ ${t("wellDone")} 逐字全對，加 1 粒星。</p>`;}
+    logActivity("dictation",w); if(r.correct===r.total&&!r.extra){addStars(1);$("#dictResult").innerHTML=`<p class="feedback">✓ ${t("wellDone")} 逐字全對，加 1 粒星。</p>`;}
     else{addReview(`默書・${w}`);$("#dictResult").innerHTML=`<p class="feedback">💡 ${t("tryAgain")} 對啱 ${r.correct}/${r.total} 字：${r.rows.map(x=>x.ok?`<b>${esc(x.ch)}</b>`:`<u>${esc(x.ch)}</u>（你寫：${esc(x.got||"＿")}）`).join(" ")}。已加入 1/3/7 日重溫。</p>`;} };
   const nx=$("#dictNext"); if(nx)nx.onclick=()=>{dictIdx++;renderDict(s);};
   $("#dictSkip").onclick=()=>{if(dictIdx<dictWords.length-1){dictIdx++;renderDict(s);}else toast("已經係最後一個，可以休息下。");};
@@ -203,7 +205,8 @@ function viewGames(){
     <p><span aria-hidden="true">${esc(s.icon)}</span> <b>${esc(subjName(s))}</b> <span class="small muted">${s.game.grade} · ${t(s.game.type)}</span></p>
     <h3>${esc(s.game.name)}</h3><p class="small">${esc(s.game.how)}</p>
     <p class="small muted">${S.gameDone[s.id]?"✓ 玩過（可以再玩）":"未玩過"}</p>
-    <button class="primary" data-go="#/play/${s.id}">▶ ${t("play")}</button></div>`).join("")}</div>`;
+    <button class="primary" data-go="#/play/${s.id}">▶ ${t("play")}</button></div>`).join("")}</div>
+  <h2>${t("game2")}（17 科）</h2><div class="grid">${JQ_DATA.subjects.map(s=>`<div class="card" style="border-top:10px solid ${s.color}"><p><span aria-hidden="true">${esc(s.icon)}</span> <b>${esc(subjName(s))}</b> <span class="small muted">S1–S3</span></p><h3>${esc(s.game2?s.game2.name:"")}</h3><p class="small">${esc(s.game2?s.game2.how:"")}</p><p class="small muted">${(S.game2Done||{})[s.id]?"✓ 玩過（可以再玩）":"未玩過"}</p><button class="primary" data-go="#/play2/${s.id}">▶ ${t("play")}</button></div>`).join("")}</div>`;
 }
 function gameShell(s,inner){
   return `<div class="card game-area" style="border-top:10px solid ${s.color}"><h1>🎲 ${esc(s.game.name)}</h1>
@@ -214,7 +217,7 @@ function gameShell(s,inner){
   <div id="gArea">${inner}</div><div id="gResult" aria-live="polite"></div></div>`;
 }
 function gameFinish(s,correct,total,reviewLabel){
-  S.gameDone[s.id]=true; addStars(correct); if(correct<total)addReview(reviewLabel); save();
+  S.gameDone[s.id]=true; addStars(correct); logActivity("game",s.game.name); if(correct<total)addReview(reviewLabel); save();
   $("#gResult").innerHTML=`<p class="feedback">⭐ ${t("wellDone")} 完成 ${correct}/${total}，加 ${correct} 粒星（只升不跌）。${correct<total?"未完成嘅部分已加入 1/3/7 日重溫，慢慢嚟。":"全部完成，好叻！"}
   <br><button class="primary" onclick="render()">${t("replay")}</button> <button data-go="#/games">${t("games")}</button></p>`; bindHome();
 }
@@ -345,7 +348,7 @@ function viewSettings(){
   ${soundCheckHTML()}
   <div class="card"><h2>備份</h2><p class="small muted">資料只存裝置。匯出剔除 AI Key。</p>
   <div class="row"><button id="expBtn">${t("export")}</button><label class="btn">${t("import")}<input type="file" id="impFile" accept=".json" hidden></label></div>
-  <p class="small muted">${t("version")} 1.0.0 · ${t("noAds")} · ${t("offline")}</p></div>`;
+  <p class="small muted">${t("version")} 1.1.0 · ${t("noAds")} · ${t("offline")}</p></div>`;
 }
 function viewParent(){
   const doneCount=Object.values(S.done).filter(Boolean).length;
@@ -361,6 +364,7 @@ function viewParent(){
   <tr><td>收藏筆記</td><td>${S.favs.length} 篇</td></tr></table>
   <h2>${t("needPractice")}</h2>${need.length?`<ul>${need.map(n=>`<li>${esc(n)}</li>`).join("")}</ul>`:"<p>暫時未有，繼續保持。</p>"}
   <h2>${t("usedSupport")}</h2><p>${supportOn.length?supportOn.map(esc).join("、"):"未開啟特別設定"}</p>
+  <h2>${t("weekly")}</h2><pre id="weeklyText" style="white-space:pre-wrap">${esc(jqWeeklyReport(S.activity||[],todayISO(),need))}</pre><div class="row no-print"><button id="weeklyCopy">${t("copy")}${t("weekly")}</button></div>
   <div class="row no-print"><button class="primary" onclick="window.print()">🖨 ${t("print")}</button>
   <button id="expBtn2">${t("export")}（剔除 Key）</button></div></div>`;
 }
@@ -376,6 +380,8 @@ function viewAI(){
   <div class="card"><h2>${t("writing")}</h2>
   <label>作文／開放題答案<textarea id="aiText" rows="7" placeholder="貼上答案（唔好寫姓名學校）"></textarea></label>
   <label>${t("keywords")}<input id="aiKw" placeholder="例：環保,回收,責任"></label>
+  <label>${t("rubric")}<select id="aiRubric">${Object.entries(JQ_RUBRICS).map(([k,r])=>`<option value="${k}">${esc(r.name)}：${esc(r.criteria.join("；"))}</option>`).join("")}</select></label>
+  <p class="small muted">準則只幫俾具體建議，唔俾分數、唔扮學校評分。真 Key 連線未驗證，失敗會降級本機檢查。</p>
   <div class="row"><button class="primary" id="localCheckBtn">${t("localCheck")}</button>
   <button id="aiPreviewBtn">${t("previewSend")}</button></div>
   <div id="aiResult"></div></div>
@@ -391,6 +397,7 @@ function bindCommon(){
   $$("[data-font]").forEach(b=>b.onclick=()=>{S.settings.bigText=b.dataset.font==="big";save();applySettings();render();});
   const exp=()=>{const blob=new Blob([JSON.stringify(jqStripKeys(S),null,2)],{type:"application/json"});
     const a=document.createElement("a");a.href=URL.createObjectURL(blob);a.download="juniorquest-backup.json";a.click();};
+  const wc=$("#weeklyCopy"); if(wc)wc.onclick=()=>{const txt=$("#weeklyText").textContent; if(navigator.clipboard)navigator.clipboard.writeText(txt).then(()=>toast("已複製週報。")); else toast("請長按選取週報文字複製。");};
   const e1=$("#expBtn"); if(e1)e1.onclick=exp; const e2=$("#expBtn2"); if(e2)e2.onclick=exp;
   const imp=$("#impFile"); if(imp)imp.onchange=()=>{const f=imp.files[0];if(!f)return;f.text().then(txt=>{
     try{const data=jqStripKeys(JSON.parse(txt));const keys=S.apiKeys;S=Object.assign(S,data);S.apiKeys=keys;save();applySettings();render();toast("匯入完成（Key 保留本機原有）。");}
@@ -447,7 +454,7 @@ function bindAI(){
         const url=slot.provider==="ollama"?base+"/api/generate":base+"/v1/chat/completions";
         const ctrl=new AbortController();setTimeout(()=>ctrl.abort(),15000);
         const res=await fetch(url,{method:"POST",signal:ctrl.signal,headers:{"Content-Type":"application/json",...(slot.key?{Authorization:"Bearer "+slot.key}:{})},
-          body:JSON.stringify(slot.provider==="ollama"?{model:slot.model||"llama3.1",prompt:"請用繁體中文俾溫和改進建議，唔好俾分數：\n"+text,stream:false}
+          body:JSON.stringify(slot.provider==="ollama"?{model:slot.model||"llama3.1",prompt:jqRubricPrompt(($("#aiRubric")||{}).value,text),stream:false}
             :{model:slot.model||"gpt-4o-mini",messages:[{role:"user",content:"請用繁體中文俾溫和改進建議，唔好俾分數：\n"+text}]})});
         if(!res.ok)throw new Error(res.status);
         const data=await res.json();
@@ -468,7 +475,7 @@ function render(){
     else if(tab==="worksheet")html=viewWorksheet(s);
     else if(tab==="resources")html=viewResources(s);
     else if(tab==="dictation")html=viewDictation(s);
-    else if(tab==="interactive")html=subjectHeader(s,"interactive")+`<div class="card"><h2>🎲 ${esc(s.game.name)}</h2><p>${esc(s.game.how)}</p><button class="primary" data-go="#/play/${s.id}">▶ ${t("play")}</button></div>`;
+    else if(tab==="interactive")html=subjectHeader(s,"interactive")+`<div class="card"><h2>🎲 ${esc(s.game.name)}</h2><p>${esc(s.game.how)}</p><button class="primary" data-go="#/play/${s.id}">▶ ${t("play")}</button></div><div class="card"><h2>🎲 ${esc(s.game2?s.game2.name:"")}（${t("game2")}）</h2><p>${esc(s.game2?s.game2.how:"")}</p><p class="small muted">難度 S1–S3 分層 · ${t("timerOff")}</p><button class="primary" data-go="#/play2/${s.id}">▶ ${t("play")}</button></div>`;
     app.innerHTML=html; bindSubject(s,tab);
   } else if(parts[0]==="games"){ app.innerHTML=viewGames(); bindCommon();
     $$("[data-gtype]").forEach(b=>b.onclick=()=>{gameFilter.type=b.dataset.gtype;render();});
@@ -482,6 +489,11 @@ function render(){
   else if(parts[0]==="settings"){ app.innerHTML=viewSettings(); bindCommon(); }
   else if(parts[0]==="parent"){ app.innerHTML=viewParent(); bindCommon(); }
   else if(parts[0]==="ai"){ app.innerHTML=viewAI(); bindAI(); }
+  else if(parts[0]==="planner"){ app.innerHTML=viewPlanner(); bindPlanner(); }
+  else if(parts[0]==="flashcards"){ app.innerHTML=viewFlashcards(); bindFlashcards(); }
+  else if(parts[0]==="search"){ app.innerHTML=viewSearch(); bindSearch(); }
+  else if(parts[0]==="teacher"){ app.innerHTML=viewTeacher(); bindTeacher(); }
+  else if(parts[0]==="play2"&&subj(parts[1])){ const s=subj(parts[1]); app.innerHTML=viewPlay2(s); bindPlay2(s); }
   else { app.innerHTML=viewHome(); bindCommon(); }
   document.title=t("app")+" JuniorQuest HK";
   if(S.settings.restReminder&&!sessionStorage.getItem("jq_rest_shown")){sessionStorage.setItem("jq_rest_shown","1");
@@ -502,6 +514,146 @@ if(location.search.includes("selftest")){
   ok("games17",JQ_DATA.subjects.every(s=>s.game&&s.game.name));
   ok("overflow",document.documentElement.scrollWidth<=window.innerWidth+1);
   ok("i18nKeys",Object.keys(JQ_I18N["zh-Hant"]).length===Object.keys(JQ_I18N.en).length);
+  ok("resources44",JQ_DATA.resources.length>=40);
+  ok("summaries153",JQ_DATA.subjects.every(s=>s.grades.flat().every(n=>n.summary&&n.summary["zh-Hans"]&&n.summary.en)));
+  ok("games34",JQ_DATA.subjects.every(s=>s.game2&&s.game2.name));
+  ok("teacherCode",!!jqParseTeacherCode(jqTeacherCode(2,1,10,5)));
+  ok("qrLocal",!!(window.JQQRCode&&window.JQQRCode.makeQr("JQ-TEST").getModuleCount()>=21));
+  ok("search",jqSearchAll(JQ_DATA,"比喻").length>=1);
+  ok("planner",jqPlanDays("2026-12-28","2026-12-21",["math"],"ok")[0].steps.length===3);
   const d=document.createElement("div");d.id="selftest";d.textContent=out.join(" | ")+" | width="+window.innerWidth+" scrollW="+document.documentElement.scrollWidth;
   document.body.appendChild(d);
+}
+
+
+// ---- v1.1 功能 ----
+function todayISO(){ return new Date().toISOString().slice(0,10); }
+function logActivity(type,label){ S.activity=S.activity||[]; S.activity.push({d:todayISO(),type,label:label||""}); if(S.activity.length>300)S.activity=S.activity.slice(-300); save(); }
+function viewPlanner(){
+  const p=S.planner||{date:"",subjects:[]};
+  const days=p.date?jqPlanDays(p.date,todayISO(),p.subjects,S.mood):[];
+  return `<h1>🗓 ${t("planner")}</h1><p class="muted">揀考試日期同科目，自動排每日 3 小步。唔用倒數催迫，日子只幫你分工；跟心情調題量（而家建議 ${moodCount()} 題）。只存裝置。</p>
+  <div class="card"><label>${t("examDate")}<input type="date" id="planDate" value="${esc(p.date||"")}"></label>
+  <h2>${t("subjects")}</h2><div class="grid">${JQ_DATA.subjects.map(s=>`<label class="switch-row"><input type="checkbox" data-plan-sub="${s.id}" ${p.subjects.includes(s.id)?"checked":""}> <span style="border-left:8px solid ${s.color};padding-left:.4rem">${esc(s.icon)} ${esc(subjName(s))}</span></label>`).join("")}</div>
+  <div class="row"><button class="primary" id="planMake">${t("makePlan")}</button><button data-go="#/calm">${t("rest")}</button></div></div>
+  ${days.length?`<div class="card"><h2>每日 3 小步（顯示頭 ${days.length} 日）</h2>${days.map(d=>`<h3>${d.date}</h3><ol>${d.steps.map(st=>{const s=subj(st.subject);const hash=st.kind==="notes"?`#/subject/${s.id}/notes`:st.kind==="worksheet"?`#/subject/${s.id}/worksheet`:`#/play/${s.id}`;const label=st.kind==="notes"?"睇一篇筆記":st.kind==="worksheet"?`做工作紙 ${st.count} 題`:"玩一個小遊戲";return `<li><button data-go="${hash}">${esc(s.icon)} ${esc(subjName(s))}：${label}</button></li>`;}).join("")}</ol>`).join("")}</div>`:`<div class="card"><p>未排計劃。揀日期同至少一科，再撳「${t("makePlan")}」。</p></div>`}`;
+}
+function bindPlanner(){ bindCommon();
+  $("#planMake").onclick=()=>{ const subs=$$("[data-plan-sub]").filter(c=>c.checked).map(c=>c.dataset.planSub);
+    if(!$("#planDate").value||!subs.length){toast("請揀考試日期同至少一科。");return;}
+    S.planner={date:$("#planDate").value,subjects:subs}; save(); render(); toast("計劃排好，慢慢嚟。"); };
+}
+function allCards(){
+  const cards=[];
+  JQ_DATA.subjects.forEach(s=>s.grades.forEach((notes,gi)=>notes.forEach(n=>{
+    cards.push({id:n.id,subject:s.id,grade:gi+1,front:`${subjName(s)} S${gi+1}・${n.title}：重點係乜？`,back:n.points.join("；"),hash:`#/subject/${s.id}/notes`});
+  })));
+  return cards;
+}
+let cardIdx=0,cardFlipped=false;
+function viewFlashcards(){
+  const today=todayISO(); S.cards=S.cards||{};
+  const due=allCards().filter(c=>{const st=S.cards[c.id];return !st||st.due<=today;});
+  const reviewDue=(S.review||[]).filter(r=>r.date<=today);
+  if(!due.length)return `<h1>🃏 ${t("flashcards")}</h1><div class="card"><p>今日閃卡做完啦，做得好！錯題重溫箱今日有 ${reviewDue.length} 項。</p><div class="row"><button class="primary" data-go="#/review">${t("review")}</button><button data-go="#/calm">${t("rest")}</button></div></div>`;
+  const c=due[cardIdx%due.length];
+  return `<h1>🃏 ${t("flashcards")}</h1><p class="muted">${t("dueToday")}：${due.length} 張閃卡 · 錯題／默書重溫箱今日 ${reviewDue.length} 項（統一喺重溫清單）。1／3／7 日間隔，唔扣星唔排名。</p>
+  <div class="card game-area"><p class="small muted">${cardIdx%due.length+1} / ${due.length}</p><h2>${esc(c.front)}</h2>
+  ${cardFlipped?`<p class="feedback">${esc(c.back)}</p><div class="row"><button class="primary" id="cardKnow">✓ ${t("know")}</button><button id="cardAgain">↻ ${t("notYet")}</button><button data-go="${c.hash}">睇返筆記</button></div>`
+  :`<div class="row"><button class="primary" id="cardFlip">${t("flip")}</button><button id="cardSkip">${t("skip")}</button><button data-go="#/calm">${t("rest")}</button></div>`}
+  <p class="small muted">${t("previewNext")}：反轉 → 揀記得／未記得 → 下一張，隨時休息。</p></div>`;
+}
+function bindFlashcards(){ bindCommon();
+  const due=allCards().filter(c=>{const st=(S.cards||{})[c.id];return !st||st.due<=todayISO();});
+  if(!due.length)return; const c=due[cardIdx%due.length];
+  const flip=$("#cardFlip"); if(flip)flip.onclick=()=>{cardFlipped=true;render();};
+  const skip=$("#cardSkip"); if(skip)skip.onclick=()=>{cardIdx++;cardFlipped=false;render();};
+  const know=$("#cardKnow"); if(know)know.onclick=()=>{S.cards[c.id]=jqNextCard(S.cards[c.id],true,todayISO());addStars(1);logActivity("flashcard",c.front);cardIdx++;cardFlipped=false;save();render();};
+  const again=$("#cardAgain"); if(again)again.onclick=()=>{S.cards[c.id]=jqNextCard(S.cards[c.id],false,todayISO());addReview(c.front);logActivity("flashcard",c.front);cardIdx++;cardFlipped=false;save();render();};
+}
+function viewSearch(){
+  return `<h1>🔎 ${t("searchAll")}</h1><p class="muted">一個搜尋框搵筆記、學習重點、詞彙、小遊戲同網上資源。</p>
+  <div class="card"><label>${t("searchAll")}<input id="globalSearch" type="search" placeholder="例：比喻、方程、濕地、預算"></label><div id="searchResults"><p class="small muted">打關鍵字即刻顯示結果。</p></div></div>`;
+}
+function bindSearch(){ bindCommon(); const inp=$("#globalSearch");
+  const typeName={note:"📒 筆記／重點",vocab:"🔤 詞彙",game:"🎲 小遊戲",resource:"🌐 資源"};
+  inp.oninput=()=>{ const r=jqSearchAll(JQ_DATA,inp.value);
+    $("#searchResults").innerHTML=!inp.value.trim()?`<p class="small muted">打關鍵字即刻顯示結果。</p>`
+    :r.length?r.map(x=>`<div class="switch-row"><span style="flex:1"><b>${typeName[x.type]}</b> ${esc(subjName(subj(x.subject)))}${x.grade?" S"+x.grade:""}<br><b>${esc(x.title)}</b><br><span class="small muted">${esc(x.snippet)}</span></span><button data-go="${x.hash}">去睇</button></div>`).join("")
+    :`<p>搵唔到「${esc(inp.value)}」，試下其他關鍵字，唔緊要。</p>`;
+    bindHome(); };
+}
+function drawQR(text){
+  const cv=$("#qrCanvas"); if(!cv||!window.JQQRCode)return;
+  try{ const qr=window.JQQRCode.makeQr(text); const n=qr.getModuleCount(),cell=Math.floor(220/n);
+    cv.width=cv.height=cell*n; const ctx=cv.getContext("2d"); ctx.fillStyle="#fff";ctx.fillRect(0,0,cv.width,cv.height);ctx.fillStyle="#000";
+    for(let r=0;r<n;r++)for(let c=0;c<n;c++)if(qr.isDark(r,c))ctx.fillRect(c*cell,r*cell,cell,cell);
+  }catch(e){ cv.outerHTML="<p class='small muted'>QR 生成唔到，請用派卷碼文字。</p>"; }
+}
+function viewTeacher(){
+  return `<h1>🧑‍🏫 ${t("teacher")}</h1><p class="muted">老師揀科、年級、題數生成派卷碼同 QR（本機生成，唔經外部服務）；學生入碼做同一份工作紙。唔使開帳戶、唔收集個人資料。</p>
+  <div class="card"><h2>${t("makeCode")}</h2><div class="row">
+  <label>${t("subjects")}<select id="tcSub">${JQ_DATA.subjects.map((s,i)=>`<option value="${i}">${esc(subjName(s))}</option>`).join("")}</select></label>
+  <label>${t("grade")}<select id="tcGrade"><option value="0">${t("all")}</option><option value="1">S1</option><option value="2">S2</option><option value="3">S3</option></select></label>
+  <label>${t("questionCount")}<select id="tcCount"><option>5</option><option selected>10</option><option>15</option><option>20</option></select></label></div>
+  <div class="row"><button class="primary" id="tcMake">${t("makeCode")}</button></div>
+  <div id="tcOut"></div></div>
+  <div class="card"><h2>${t("enterCode")}</h2><label>派卷碼<input id="tcEnter" placeholder="JQ-XXXXXXXX-X" autocomplete="off"></label>
+  <div class="row"><button class="primary" id="tcGo">開始做呢份工作紙</button></div><div id="tcArea"></div></div>`;
+}
+function bindTeacher(){ bindCommon();
+  $("#tcMake").onclick=()=>{ const seed=Math.floor(Math.random()*1296);
+    const code=jqTeacherCode(+$("#tcSub").value,+$("#tcGrade").value,+$("#tcCount").value,seed);
+    const link=location.origin+location.pathname+"?code="+encodeURIComponent(code)+"#/teacher";
+    $("#tcOut").innerHTML=`<p class="feedback">派卷碼：<b style="font-size:1.4rem">${code}</b></p>
+    <canvas id="qrCanvas" width="220" height="220" role="img" aria-label="派卷碼 QR：${code}"></canvas>
+    <p class="small muted">學生掃 QR 或入碼，做的係同一份題目（同種子）。連結：${esc(link)}</p>
+    <div class="row"><button id="tcCopy">${t("copy")}派卷碼</button><button onclick="window.print()">${t("print")}</button></div>`;
+    drawQR(link);
+    $("#tcCopy").onclick=()=>{ if(navigator.clipboard)navigator.clipboard.writeText(code).then(()=>toast("已複製派卷碼。")); else toast(code); };
+  };
+  const go=()=>{ const p=jqParseTeacherCode($("#tcEnter").value);
+    if(!p){$("#tcArea").innerHTML=`<p class="feedback">派卷碼唔正確，請核對再入，唔緊要。</p>`;return;}
+    const s=JQ_DATA.subjects[p.subIdx];
+    sheet=jqShuffle(JQ_DATA.questions.filter(q=>q.subject===s.id&&(p.grade===0||q.grade===p.grade)),jqSeededRandom(p.seed+7)).slice(0,p.count);
+    sheetAns={}; $("#tcArea").innerHTML=`<div id="wsArea"></div>`; renderSheet(s,false);
+    toast("已載入 "+subjName(s)+" 工作紙 "+sheet.length+" 題。"); };
+  $("#tcGo").onclick=go;
+  const qc=new URLSearchParams(location.search).get("code");
+  if(qc){ $("#tcEnter").value=qc; }
+}
+let game2State=null;
+function viewPlay2(s){
+  const grade=S.grade||1;
+  if(!game2State||game2State.sub!==s.id||game2State.grade!==grade)
+    game2State={sub:s.id,grade,qs:jqGame2Questions(JQ_DATA.questions,s.id,grade,grade===1?5:grade===2?6:8,1000+grade),idx:0,correct:0,answered:false};
+  const g=game2State, q=g.qs[g.idx];
+  const head=`<div class="card game-area" style="border-top:10px solid ${s.color}"><h1>🎲 ${esc(s.game2?s.game2.name:subjName(s)+"挑戰站")}</h1>
+  <p><b>${esc(subjName(s))}</b> · 難度 S${grade} · ${t("timerOff")} · 唔扣分唔排名</p>
+  <p>${esc(s.game2?s.game2.how:"逐題挑戰，答錯有提示同筆記連結，慢慢嚟。")}</p>
+  <div class="row" role="group" aria-label="難度">${[1,2,3].map(n=>`<button data-g2grade="${n}" aria-pressed="${grade===n}">S${n}</button>`).join("")}
+  <button data-go="#/games">← ${t("games")}</button><button data-go="#/calm">${t("rest")}</button></div>`;
+  if(!q)return head+`<p class="feedback">⭐ ${t("wellDone")} 完成 ${g.correct}/${g.qs.length}，加 ${g.correct} 粒星（只升不跌）。</p>
+  <div class="row"><button class="primary" id="g2Replay">${t("replay")}</button><button data-go="#/subject/${s.id}/notes">睇筆記</button></div></div>`;
+  return head+`<p class="small muted">第 ${g.idx+1}/${g.qs.length} 題 · [${esc(q.topic)}]</p><h2>${esc(q.q)}</h2>
+  ${q.options.map((o,oi)=>`<button class="opt" data-g2opt="${oi}" ${g.answered?"disabled":""}>${"ABCD"[oi]}. ${esc(o)}</button>`).join("")}
+  <div class="row"><button id="g2Hint">💡 ${t("hint")}</button><span id="g2HintText" class="small muted"></span>
+  <button id="g2Skip">${t("skip")}</button></div><div id="g2Fb" aria-live="polite"></div></div>`;
+}
+function bindPlay2(s){ bindCommon(); const g=game2State; if(!g)return;
+  $$("[data-g2grade]").forEach(b=>b.onclick=()=>{S.grade=+b.dataset.g2grade;game2State=null;save();render();});
+  const rep=$("#g2Replay"); if(rep)rep.onclick=()=>{game2State=null;render();return;};
+  const q=g.qs[g.idx]; if(!q)return;
+  const hint=$("#g2Hint"); if(hint)hint.onclick=()=>{const el=$("#g2HintText");const lvl=+(el.dataset.lvl||0)+1;el.dataset.lvl=lvl;
+    el.textContent=lvl===1?`${t("hint1")}：諗下「${q.topic}」重點。`:lvl===2?`${t("hint2")}：${q.explain}`:`${t("hint3")}：答案係 ${"ABCD"[q.answer]}，${q.explain}`;};
+  const skip=$("#g2Skip"); if(skip)skip.onclick=()=>{addReview(`${subjName(s)}・${q.topic}`);g.idx++;render();};
+  $$("[data-g2opt]").forEach(b=>b.onclick=()=>{ const ok=+b.dataset.g2opt===q.answer; g.answered=true;
+    if(ok){g.correct++;addStars(1);} else addReview(`${subjName(s)}・${q.topic}`);
+    $("#g2Fb").innerHTML=`<p class="feedback">${ok?"✓ "+t("wellDone"):"💡 "+t("tryAgain")} ${esc(q.explain)}</p>
+    <div class="row"><button class="primary" id="g2Next">${t("next")}</button><button data-go="#/subject/${s.id}/notes">睇返筆記：${esc(q.topic)}</button></div>`;
+    $$("[data-g2opt]").forEach(x=>x.disabled=true); bindHome();
+    $("#g2Next").onclick=()=>{ g.idx++; g.answered=false;
+      if(g.idx>=g.qs.length){ S.game2Done=S.game2Done||{}; S.game2Done[s.id]=true; logActivity("game",s.game2?s.game2.name:s.id); save(); }
+      render(); };
+  });
 }

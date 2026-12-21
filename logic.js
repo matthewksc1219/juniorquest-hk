@@ -57,4 +57,89 @@ const JQ_I18N = {
 "zh-Hans":{app:"初中全科学习站",tagline:"S1–S3 全科温习・工作纸・默书・小游戏",home:"首页",subjects:"科目",games:"小游戏大厅",review:"重温清单",settings:"设置",support:"我需要…（学习支援）",parent:"家长／教师一页纸",ai:"AI 改卷助手",notes:"温习笔记",checklist:"学习重点",worksheet:"随机工作纸",resources:"网上学习资源",dictation:"默书工具",interactive:"互动学习",grade:"年级",all:"全部",search:"搜寻笔记…",fav:"收藏",read:"朗读",stop:"停止",example:"例子",mistake:"常见错误",memory:"记忆法",vocab:"重要词汇",progress:"完成进度",start:"开始",check:"检查答案",hint:"提示",rest:"休息一下",skip:"跳过",replay:"再玩一次",next:"下一步",back:"返回",mood:"今天心情怎样？",moodGood:"精神好",moodOk:"一般",moodTired:"有点累",general:"一般模式",advanced:"进阶模式",dark:"深色模式",fontSize:"字体大小",calm:"冷静小站",breathe:"深呼吸",print:"打印",export:"汇出备份",import:"汇入备份",verified:"核实日期",free:"免费",external:"外部链接，会离开本站并开新页",contentNote:"界面三语齐全；科目笔记内容以繁体中文为主，简体／英文版内容逐步补上，不会假装齐全。",elective:"校本选修（各校不同，不是必修）",core:"核心科目",wellDone:"做得好！",tryAgain:"很接近了，看提示再试。",stars:"成就星（只升不跌）",todaySteps:"今天只做 3 小步",soundCheck:"声音检查",testSound:"试听声音",offline:"首次开启需要网络；之后核心功能可离线使用。",noAds:"无广告・免费・任何人可用",worksheetPrint:"打印工作纸",answerPrint:"打印答案纸",questionCount:"题数",difficulty:"难度",easy:"基础",challenge:"挑战",mixed:"混合",submit:"交卷检查",scoreNote:"这是练习反馈，不是学校分数。",dictPaste:"贴上默书范围（用逗号、换行或空格分隔）",dictStart:"开始默书",dictCheck:"逐字对照",mask:"遮字练习",scaffold:"句子鹰架",wordBank:"词汇银行",voiceInput:"语音输入",voiceUnsupported:"这部装置不支持语音输入，可以打字代替。",focusMode:"专注模式（一屏一件事）",reduceMotion:"减少动画",softColor:"柔和配色",highContrast:"高对比",readingRuler:"阅读尺／逐行高亮",bigText:"特大字",lineSpacing:"行距字距加大",boldKeywords:"重点词加粗底线",slowRead:"朗读慢速",soundOff:"关闭音效",restReminder:"温和休息提醒",previewNext:"预告下一步",byok:"自带 AI Key（最多 5 槽）",localCheck:"本机检查（不是 AI 评分）",previewSend:"传送前预览确认",personalWarn:"侦测到可能有个人资料，请删走姓名／学校等资料先传送。",filterSubject:"按科目",filterType:"按玩法",match:"配对",order:"排序",classify:"分类",scenario:"情境抉择",sim:"模拟器",play:"开始玩",howTo:"玩法",hint1:"提示一",hint2:"提示二（例子）",hint3:"逐步引导",timerOff:"无时限（预设）",parentNote:"不排名、不与其他学生比较；资料只存这部装置。",usedSupport:"正在使用的支援设置",needPractice:"可以多练习的地方",completed:"已完成",version:"版本",updateLater:"稍后",updateNow:"更新",close:"关闭",save:"储存",keyNote:"Key 只存这部装置，绝不上载我们的后端；汇出备份会剔除 Key；费用自付。本地 Ollama／LM Studio 私隐优先推荐；免费不绑卡优先。",aiFail:"AI 连不到，已降级用本机检查，不会弹付费升级。",writing:"作文／开放题本机检查",keywords:"关键词（逗号分隔）",chars:"字数",paras:"段落",sentences:"句子"},
 "en":{app:"JuniorQuest HK",tagline:"S1–S3 all subjects: notes, worksheets, dictation & mini-games",home:"Home",subjects:"Subjects",games:"Game Hall",review:"Review List",settings:"Settings",support:"I need… (learning support)",parent:"Parent / Teacher One-Pager",ai:"AI Marking Helper",notes:"Revision Notes",checklist:"Key Points",worksheet:"Random Worksheet",resources:"Online Resources",dictation:"Dictation Tool",interactive:"Interactive Learning",grade:"Grade",all:"All",search:"Search notes…",fav:"Favourite",read:"Read aloud",stop:"Stop",example:"Example",mistake:"Common mistake",memory:"Memory tip",vocab:"Key vocabulary",progress:"Progress",start:"Start",check:"Check answers",hint:"Hint",rest:"Take a rest",skip:"Skip",replay:"Play again",next:"Next step",back:"Back",mood:"How do you feel today?",moodGood:"Energetic",moodOk:"Okay",moodTired:"A bit tired",general:"Standard mode",advanced:"Advanced mode",dark:"Dark mode",fontSize:"Font size",calm:"Calm Corner",breathe:"Deep breathing",print:"Print",export:"Export backup",import:"Import backup",verified:"Verified on",free:"Free",external:"External link — opens a new tab and leaves this site",contentNote:"The interface is fully trilingual. Subject notes are mainly in Traditional Chinese for now; Simplified Chinese / English content will be added gradually — we will not pretend it is complete.",elective:"School-based electives (vary by school, not compulsory)",core:"Core subjects",wellDone:"Well done!",tryAgain:"Very close — check the hint and try again.",stars:"Achievement stars (only go up)",todaySteps:"Just 3 small steps today",soundCheck:"Sound check",testSound:"Test sound",offline:"First visit needs internet; core features then work offline.",noAds:"No ads · Free · For everyone",worksheetPrint:"Print worksheet",answerPrint:"Print answer sheet",questionCount:"Questions",difficulty:"Difficulty",easy:"Basic",challenge:"Challenge",mixed:"Mixed",submit:"Check my answers",scoreNote:"This is practice feedback, not a school grade.",dictPaste:"Paste dictation scope (separate with commas, lines or spaces)",dictStart:"Start dictation",dictCheck:"Check character by character",mask:"Cover-and-recall practice",scaffold:"Sentence scaffolds",wordBank:"Word bank",voiceInput:"Voice input",voiceUnsupported:"Voice input is not supported on this device — typing works instead.",focusMode:"Focus mode (one thing per screen)",reduceMotion:"Reduce motion",softColor:"Soft colours",highContrast:"High contrast",readingRuler:"Reading ruler / line highlight",bigText:"Extra-large text",lineSpacing:"Wider line & letter spacing",boldKeywords:"Bold + underline key words",slowRead:"Slower read-aloud",soundOff:"Turn sound effects off",restReminder:"Gentle rest reminders",previewNext:"Preview what happens next",byok:"Bring your own AI key (up to 5 slots)",localCheck:"On-device check (not AI grading)",previewSend:"Preview before sending",personalWarn:"Possible personal data detected. Please remove names / school details before sending.",filterSubject:"By subject",filterType:"By game type",match:"Matching",order:"Ordering",classify:"Classifying",scenario:"Scenario choices",sim:"Simulator",play:"Play",howTo:"How to play",hint1:"Hint 1",hint2:"Hint 2 (example)",hint3:"Step-by-step guide",timerOff:"No time limit (default)",parentNote:"No ranking and no comparison with other students. Data stays on this device.",usedSupport:"Support settings in use",needPractice:"Areas for a bit more practice",completed:"Completed",version:"Version",updateLater:"Later",updateNow:"Update",close:"Close",save:"Save",keyNote:"Keys stay on this device only and are never uploaded to our backend. Backups exclude keys. You pay your own usage. Local Ollama / LM Studio recommended first for privacy; free no-card options first.",aiFail:"AI could not connect, so we fell back to the on-device check. No paid upgrade prompts.",writing:"Writing / open-question on-device check",keywords:"Keywords (comma separated)",chars:"Characters",paras:"Paragraphs",sentences:"Sentences"}
 };
-if (typeof module !== "undefined") module.exports = { jqShuffle, jqSplitDictation, jqCompareDictation, jqMakeWorksheet, jqGradeWorksheet, jqReviewDates, jqProgress, jqCheckMatch, jqCheckOrder, jqCheckClassify, jqCheckSim, jqLocalWritingCheck, jqDetectPersonal, jqStripKeys, JQ_I18N };
+
+// ---- v1.1 純邏輯 ----
+function jqSeededRandom(seed){ let a=(seed>>>0)||1; return function(){ a|=0; a=(a+0x6D2B79F5)|0; let t=Math.imul(a^(a>>>15),1|a); t=(t+Math.imul(t^(t>>>7),61|t))^t; return ((t^(t>>>14))>>>0)/4294967296;};}
+function jqTeacherCode(subIdx,grade,count,seed){
+const body=[subIdx,grade,count,seed%100000].map(n=>n.toString(36).toUpperCase().padStart(2,"0")).join("");
+let sum=0; for(const c of body)sum+=c.charCodeAt(0);
+return "JQ-"+body+"-"+(sum%36).toString(36).toUpperCase();
+}
+function jqParseTeacherCode(code){
+const m=String(code||"").trim().toUpperCase().match(/^JQ-([0-9A-Z]{8})-([0-9A-Z])$/); if(!m)return null;
+let sum=0; for(const c of m[1])sum+=c.charCodeAt(0);
+if((sum%36).toString(36).toUpperCase()!==m[2])return null;
+const p=i=>parseInt(m[1].slice(i,i+2),36);
+const r={subIdx:p(0),grade:p(2),count:p(4),seed:parseInt(m[1].slice(6,8),36)};
+if(r.subIdx>16||r.grade<0||r.grade>3||r.count<1||r.count>30)return null;
+return r;
+}
+function jqPlanDays(examISO,todayISO,subjectIds,mood){
+if(!examISO||!subjectIds||!subjectIds.length)return [];
+const today=new Date(todayISO+"T00:00:00"), exam=new Date(examISO+"T00:00:00");
+let days=Math.round((exam-today)/86400000); if(days<0)days=0;
+const total=Math.min(days+1,14), count=mood==="tired"?5:mood==="good"?15:10;
+const kinds=["notes","worksheet","game"];
+const out=[];
+for(let d=0;d<total;d++){
+const date=new Date(today); date.setDate(date.getDate()+d);
+const steps=[0,1,2].map(i=>({subject:subjectIds[(d*3+i)%subjectIds.length],kind:kinds[i],count:i===1?count:1}));
+out.push({date:date.toISOString().slice(0,10),steps});
+}
+return out;
+}
+function jqNextCard(card,known,todayISO){
+const stage=known?Math.min((card&&card.stage||0)+1,3):0;
+const days=[1,3,7,7][stage];
+const d=new Date(todayISO+"T00:00:00"); d.setDate(d.getDate()+days);
+return {stage,due:d.toISOString().slice(0,10)};
+}
+function jqSearchAll(data,query){
+const q=String(query||"").trim().toLowerCase(); if(q.length<1)return [];
+const out=[];
+data.subjects.forEach(s=>{
+s.grades.forEach((notes,gi)=>notes.forEach(n=>{
+const hay=(n.title+" "+n.points.join(" ")+" "+n.vocab.join(" ")+" "+n.example).toLowerCase();
+if(hay.includes(q))out.push({type:"note",subject:s.id,grade:gi+1,title:n.title,snippet:n.points[0],hash:"#\/subject\/"+s.id+"\/notes"});
+n.vocab.forEach(v=>{ if(v.toLowerCase().includes(q))out.push({type:"vocab",subject:s.id,grade:gi+1,title:v,snippet:n.title,hash:"#\/subject\/"+s.id+"\/dictation"});});
+}));
+if((s.game.name+" "+s.game.how).toLowerCase().includes(q))out.push({type:"game",subject:s.id,grade:0,title:s.game.name,snippet:s.game.how,hash:"#\/play\/"+s.id});
+if(s.game2&&(s.game2.name+" "+s.game2.how).toLowerCase().includes(q))out.push({type:"game",subject:s.id,grade:0,title:s.game2.name,snippet:s.game2.how,hash:"#\/play2\/"+s.id});
+});
+(data.resources||[]).forEach(r=>{ if((r.title+" "+r.src).toLowerCase().includes(q))out.push({type:"resource",subject:(r.subs==="all"?"chi":r.subs[0]),grade:0,title:r.title,snippet:r.src,hash:"#\/subject\/"+(r.subs==="all"?"chi":r.subs[0])+"\/resources"});});
+return out.slice(0,60);
+}
+function jqWeeklyReport(activity,todayISO,needLabels){
+const since=new Date(todayISO+"T00:00:00"); since.setDate(since.getDate()-6);
+const week=(activity||[]).filter(a=>new Date(a.d+"T00:00:00")>=since);
+const by={}; week.forEach(a=>{by[a.type]=(by[a.type]||0)+1;});
+const names={worksheet:"工作紙",game:"小遊戲",dictation:"默書",flashcard:"閃卡重溫",notes:"睇筆記"};
+const lines=["過去 7 日"];
+const parts=Object.keys(by).map(k=>(names[k]||k)+" "+by[k]+" 次");
+lines.push(parts.length?"完成："+parts.join("、")+"。":"今週暫時未有紀錄，可以由一篇短筆記開始。");
+lines.push(needLabels&&needLabels.length?"下一步建議多練習："+needLabels.slice(0,3).join("、")+"（已排入 1/3/7 日重溫）。":"下一步：揀一科做 3 小步，慢慢嚟。");
+lines.push("唔排名、唔同其他學生比較；資料只存裝置。");
+return lines.join("\n");
+}
+const JQ_RUBRICS={
+chi:{name:"中文作文準則",criteria:["內容切題、有中心思想","結構分段、開頭結尾呼應","詞彙準確、善用修辭","句子通順、標點正確"]},
+eng:{name:"English writing rubric",criteria:["Ideas relevant to the task","Clear paragraphs and linking words","Accurate vocabulary range","Grammar and punctuation control"]},
+sci:{name:"科學短答準則",criteria:["概念正確、用詞準確","有證據或例子支持","因果關係交代清楚","結論扣連問題"]},
+general:{name:"通用開放題準則",criteria:["回應問題重點","理由同例子齊全","組織條理分明","表達清楚易明"]}
+};
+function jqRubricPrompt(rubricKey,text){
+const r=JQ_RUBRICS[rubricKey]||JQ_RUBRICS.general;
+return "請按以下準則俾溫和、具體嘅改進建議，唔好俾分數或等級，唔好扮學校評分：\n"+r.criteria.map((c,i)=>(i+1)+". "+c).join("\n")+"\n\n學生答案：\n"+text;
+}
+function jqGame2Questions(questions,subject,grade,count,seed){
+const pool=questions.filter(q=>q.subject===subject&&(grade===0||q.grade===grade));
+return jqShuffle(pool,jqSeededRandom(seed||42)).slice(0,Math.min(count||6,pool.length));
+}
+const JQ_I18N_V11={
+"zh-Hant":{planner:"溫習計劃器",flashcards:"閃卡重溫",searchAll:"全站搜尋",teacher:"教師派卷碼",weekly:"家長一分鐘週報",summary:"摘要（唔係全譯）",game2:"第二款遊戲",copy:"複製",examDate:"考試日期",makePlan:"排計劃",enterCode:"入派卷碼",makeCode:"生成派卷碼",rubric:"評分準則範本",know:"記得",notYet:"未記得，再嚟",flip:"反轉睇答案",dueToday:"今日要重溫",contentNote:"介面三語齊全；筆記有繁體全文加簡體／英文摘要（摘要唔係全譯），唔會扮齊全。"},
+"zh-Hans":{planner:"温习计划器",flashcards:"闪卡重温",searchAll:"全站搜寻",teacher:"教师派卷码",weekly:"家长一分钟周报",summary:"摘要（不是全译）",game2:"第二款游戏",copy:"复制",examDate:"考试日期",makePlan:"排计划",enterCode:"输入派卷码",makeCode:"生成派卷码",rubric:"评分准则范本",know:"记得",notYet:"未记得，再来",flip:"翻转看答案",dueToday:"今日要重温",contentNote:"界面三语齐全；笔记有繁体全文加简体／英文摘要（摘要不是全译），不会假装齐全。"},
+"en":{planner:"Revision planner",flashcards:"Flashcard review",searchAll:"Search everything",teacher:"Teacher worksheet code",weekly:"One-minute parent weekly report",summary:"Summary (not a full translation)",game2:"Second game",copy:"Copy",examDate:"Exam date",makePlan:"Make plan",enterCode:"Enter worksheet code",makeCode:"Create worksheet code",rubric:"Marking rubric template",know:"I remember",notYet:"Not yet, again",flip:"Flip for answer",dueToday:"Due today",contentNote:"Interface in three languages; notes have full Traditional Chinese plus Simplified/English summaries (summaries, not full translations)."}
+};
+Object.keys(JQ_I18N_V11).forEach(l=>Object.assign(JQ_I18N[l],JQ_I18N_V11[l]));
+
+if (typeof module !== "undefined") module.exports = { jqShuffle, jqSplitDictation, jqCompareDictation, jqMakeWorksheet, jqGradeWorksheet, jqReviewDates, jqProgress, jqCheckMatch, jqCheckOrder, jqCheckClassify, jqCheckSim, jqLocalWritingCheck, jqDetectPersonal, jqStripKeys, JQ_I18N, jqSeededRandom, jqTeacherCode, jqParseTeacherCode, jqPlanDays, jqNextCard, jqSearchAll, jqWeeklyReport, JQ_RUBRICS, jqRubricPrompt, jqGame2Questions };

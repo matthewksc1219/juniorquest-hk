@@ -21,7 +21,7 @@ ok("game data valid",()=>data.subjects.forEach(s=>{const g=s.game;assert.ok(g.na
   if(g.type==="classify")g.items.forEach(it=>assert.ok(it[1]<g.cats.length));
   if(g.type==="scenario")g.scenes.forEach(sc=>assert.ok(sc[1].some(o=>o[1]===1)));
   if(g.type==="sim")assert.ok(g.budget>0&&g.sliders.length>=3);}));
-ok("resources verified fields",()=>{assert.equal(data.resources.length,9);
+ok("resources verified fields",()=>{assert.ok(data.resources.length>=30,data.resources.length);
   data.resources.forEach(r=>{assert.ok(r.url.startsWith("https://"));assert.ok(r.src&&r.grades&&r.free);});});
 ok("dictation split zh",()=>assert.deepEqual(L.jqSplitDictation("蘋果，香蕉、橙\n葡萄"),["蘋果","香蕉","橙","葡萄"]));
 ok("dictation split en",()=>assert.deepEqual(L.jqSplitDictation("apple banana orange"),["apple","banana","orange"]));
@@ -52,5 +52,29 @@ ok("i18n keys aligned x3",()=>{const a=Object.keys(L.JQ_I18N["zh-Hant"]).sort();
   console.log("i18n keys:",a.length,"x3");});
 ok("subject names trilingual",()=>data.subjects.forEach(s=>["zh-Hant","zh-Hans","en"].forEach(l=>assert.ok(s.name[l]))));
 ok("subject colors distinct",()=>assert.equal(new Set(data.subjects.map(s=>s.color)).size,17));
+
+ok("v1.1 version",()=>assert.equal(data.version,"1.1.0"));
+ok("17 second games",()=>data.subjects.forEach(s=>assert.ok(s.game2&&s.game2.name&&s.game2.how,s.id)));
+ok("note summaries hans+en 153",()=>{let n=0;data.subjects.forEach(s=>s.grades.flat().forEach(x=>{assert.ok(x.summary&&x.summary["zh-Hans"]&&x.summary.en,x.id);n++;}));assert.equal(n,153);});
+ok("resources per subject per grade >=3",()=>{data.subjects.forEach(s=>{[1,2,3].forEach(g=>{
+  const c=data.resources.filter(r=>{const m=r.grades.match(/S(\d)-S(\d)/);return (r.subs==="all"||r.subs.includes(s.id))&&m&&g>=+m[1]&&g<=+m[2];}).length;
+  assert.ok(c>=3,s.id+" S"+g+"="+c);});});});
+ok("resources kinds valid",()=>data.resources.forEach(r=>assert.ok(["website","video","image","interactive"].includes(r.kind),r.title)));
+ok("teacher code roundtrip",()=>{const c=L.jqTeacherCode(2,1,10,123);assert.deepEqual(L.jqParseTeacherCode(c),{subIdx:2,grade:1,count:10,seed:123%1296});assert.equal(L.jqParseTeacherCode("JQ-XXXXXXXX-X"),null);});
+ok("teacher same sheet deterministic",()=>{const a=L.jqShuffle(data.questions.filter(q=>q.subject==="math"),L.jqSeededRandom(7)).slice(0,10).map(q=>q.id);
+  const b=L.jqShuffle(data.questions.filter(q=>q.subject==="math"),L.jqSeededRandom(7)).slice(0,10).map(q=>q.id);assert.deepEqual(a,b);});
+ok("planner 3 steps mood count",()=>{const d=L.jqPlanDays("2026-12-28","2026-12-21",["math","eng"],"tired");
+  assert.equal(d.length,8);assert.equal(d[0].steps.length,3);assert.equal(d[0].steps[1].count,5);
+  assert.equal(L.jqPlanDays("2026-12-28","2026-12-21",["math"],"good")[0].steps[1].count,15);});
+ok("flashcard intervals 1/3/7",()=>{assert.deepEqual(L.jqNextCard(null,false,"2026-12-21"),{stage:0,due:"2026-12-22"});
+  assert.equal(L.jqNextCard({stage:0},true,"2026-12-21").due,"2026-12-24");
+  assert.equal(L.jqNextCard({stage:1},true,"2026-12-21").due,"2026-12-28");});
+ok("global search",()=>{assert.ok(L.jqSearchAll(data,"比喻").length>=1);assert.ok(L.jqSearchAll(data,"挑戰站").length>=10);assert.equal(L.jqSearchAll(data,"").length,0);});
+ok("weekly report",()=>{const r=L.jqWeeklyReport([{d:"2026-12-21",type:"worksheet"},{d:"2026-12-20",type:"game"}],"2026-12-21",["數學・方程"]);
+  assert.ok(r.includes("工作紙 1 次")&&r.includes("唔排名"));});
+ok("rubrics + prompt no score",()=>{["chi","eng","sci","general"].forEach(k=>assert.ok(L.JQ_RUBRICS[k].criteria.length>=4));
+  assert.ok(L.jqRubricPrompt("chi","測試").includes("唔好俾分數"));});
+ok("game2 questions by grade",()=>{[1,2,3].forEach(g=>{const qs=L.jqGame2Questions(data.questions,"sci",g,6,42);
+  assert.equal(qs.length,6);assert.ok(qs.every(q=>q.subject==="sci"&&q.grade===g));});});
 console.log(`Node tests: ${pass} passed, ${fail} failed`);
 process.exit(fail?1:0);
