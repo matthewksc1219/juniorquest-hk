@@ -25,10 +25,11 @@
 </header>
 <main id="app" tabindex="-1" aria-live="polite"></main>
 <footer class="bottom" aria-label="底部導航 Bottom navigation">
-  <button data-nav="home">⌂ <span data-i18n="home">首頁</span></button>
-  <button data-nav="games">🎲 <span data-i18n="games">小遊戲大廳</span></button>
-  <button data-nav="support">♥ <span data-i18n="support">我需要…</span></button>
-  <button data-nav="parent">▤ <span data-i18n="parent">家長／教師</span></button>
+  <button data-nav="home"><span aria-hidden="true">⌂</span><span data-i18n="home">首頁</span></button>
+  <button data-nav="subjects"><span aria-hidden="true">▦</span><span data-i18n="subjects">科目</span></button>
+  <button data-nav="games"><span aria-hidden="true">🎲</span><span data-i18n="games">小遊戲大廳</span></button>
+  <button data-nav="review"><span aria-hidden="true">↻</span><span data-i18n="review">重溫清單</span></button>
+  <button data-nav="me"><span aria-hidden="true">☺</span><span data-i18n="me">我</span></button>
 </footer>
 <div id="toast" class="toast" hidden role="status"></div>
 <script src="vendor/qrcode.js"></script>

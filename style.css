@@ -76,3 +76,115 @@ input[type=date]{min-height:56px}
 select{min-height:56px}
 .q select{margin-top:.3rem}
 @media(max-width:480px){.diagram svg text{font-size:15px}}
+
+/* ===== v1.3 版面設計專批：安靜書房＋科目色票 =====
+   設計主張：首屏只做今日3步；科目色柔和底色+大圖示+文字標籤唔淨靠顏色；
+   字體層級 h1 1.55rem/h2 1.25rem/正文 var(--fs)>=18px/輔助 .88rem；間距 4/8/12/16/24 系統。 */
+:root{--space:1rem;--card-pad:1.1rem;--shadow:0 2px 10px rgba(60,45,10,.08)}
+h1{font-size:1.55rem;line-height:1.35;margin:.4rem 0 .8rem}
+h2{font-size:1.25rem;line-height:1.4;margin:.6rem 0 .5rem}
+h3{font-size:1.08rem;line-height:1.45;margin:.5rem 0 .35rem}
+.card{box-shadow:var(--shadow);margin-bottom:var(--space);overflow-wrap:anywhere}
+body.soft{--shadow:none}
+body.soft *{animation-duration:.01ms}
+body.soft .hero,body.soft .subj,body.soft .game-card{filter:saturate(.72)}
+/* 1 首屏瘦身 */
+header.top{padding:.3rem .8rem}
+.logo{font-size:1.05rem}.logo small{font-size:.72rem}
+nav.main button{min-height:48px;padding:.35rem .7rem}
+.hero.slim{padding:.7rem 1rem;margin-bottom:.8rem;border-radius:16px}
+.hero.slim h1{font-size:1.3rem;margin:0}
+.hero-en{font-weight:600;font-size:.95rem;opacity:.92}
+.hero-meta{margin:.15rem 0 0;font-size:.9rem}
+.today{border:3px solid var(--accent)}
+.steps{list-style:none;padding:0;margin:.4rem 0;display:grid;gap:.55rem}
+.step-btn{width:100%;justify-content:flex-start;font-size:1.05rem;font-weight:700;min-height:60px;text-align:left}
+.step-n{display:inline-flex;width:34px;height:34px;border-radius:50%;background:var(--accent);color:var(--accent-text);align-items:center;justify-content:center;flex:none}
+.mood-row{margin-top:.6rem}.mood-row button{min-height:52px}
+details.group{margin:0 0 var(--space);background:var(--surface);border:2px solid var(--border);border-radius:var(--radius);padding:.4rem .9rem .9rem;box-shadow:var(--shadow)}
+details.group>summary{cursor:pointer;font-weight:800;font-size:1.15rem;padding:.65rem .2rem;min-height:56px;display:flex;align-items:center}
+details.group .grid{margin-top:.4rem}
+.menu-card{flex-direction:column;gap:.35rem;min-height:104px;font-size:1.5rem;width:100%}
+.menu-card b{font-size:1rem}
+.onboard{border:3px dashed var(--accent)}
+.empty{text-align:center;padding:1.6rem 1rem}
+/* 2 手機底部導航拇指熱區 */
+footer.bottom{padding:.3rem .3rem calc(.3rem + env(safe-area-inset-bottom))}
+footer.bottom button{flex-direction:column;gap:.05rem;min-height:60px;font-size:.85rem;line-height:1.2;border-color:transparent;background:transparent}
+footer.bottom button span:first-child{font-size:1.25rem;line-height:1}
+footer.bottom button.active{background:var(--accent);color:var(--accent-text);font-weight:800}
+main{padding-bottom:6.2rem}
+/* 4 科目卡柔和底色+進度環 */
+.subj{background:color-mix(in srgb,var(--c) 10%,var(--surface));border-color:color-mix(in srgb,var(--c) 45%,var(--border));gap:.35rem;min-height:150px}
+body.dark .subj{background:color-mix(in srgb,var(--c) 22%,var(--surface))}
+body.contrast .subj{background:var(--surface)}
+.subj-top{display:flex;justify-content:space-between;align-items:center;width:100%}
+.subj .ic{width:54px;height:54px;font-size:1.55rem;border-radius:14px}
+.ring{--pct:0;width:52px;height:52px;border-radius:50%;flex:none;display:inline-flex;align-items:center;justify-content:center;
+ background:conic-gradient(var(--c) calc(var(--pct)*1%),var(--border) 0)}
+.ring>span{width:40px;height:40px;border-radius:50%;background:var(--surface);color:var(--text);display:inline-flex;align-items:center;justify-content:center;font-size:.72rem;font-weight:800}
+.grade-tag{display:inline-block;border:2px solid var(--c);color:var(--text);border-radius:99px;padding:.05rem .6rem;font-size:.85rem;font-weight:700;background:var(--surface)}
+/* 5 筆記閱讀版式 */
+.note{padding:var(--card-pad)}
+.note-sec{border-radius:12px;padding:.55rem .85rem;margin:.55rem 0;border-left:6px solid var(--border);background:color-mix(in srgb,var(--surface) 92%,var(--bg))}
+.note-sec h3{margin-top:.1rem}
+.sec-points{border-left-color:var(--accent)}
+.sec-example{border-left-color:#b45309}.sec-mistake{border-left-color:#b91c1c}
+.sec-memory{border-left-color:#6d28d9}.sec-vocab{border-left-color:#0e7490}
+body.dark .sec-example{border-left-color:#fbbf24}body.dark .sec-mistake{border-left-color:#fca5a5}
+body.dark .sec-memory{border-left-color:#c4b5fd}body.dark .sec-vocab{border-left-color:#67e8f9}
+body.contrast .note-sec{background:var(--surface);border:2px solid var(--border);border-left-width:8px}
+.vocab-chip{display:inline-block;border:1.5px solid var(--border);border-radius:99px;padding:.1rem .65rem;margin:.12rem;background:var(--surface)}
+.note-tools{position:sticky;bottom:76px;background:var(--surface);border:2px solid var(--border);border-radius:12px;padding:.45rem;z-index:5}
+.note-tools button{flex:1;min-height:56px}
+/* 6 專注版式 */
+.focus-sheet .q{font-size:1.05rem}
+.focus-nav button{flex:1;min-height:60px;font-weight:700}
+.focus-nav button:disabled{opacity:.45;cursor:not-allowed}
+/* 7 遊戲大廳 */
+.game-group{margin-bottom:1.4rem}
+.game-card{background:color-mix(in srgb,var(--c) 9%,var(--surface));border-top:10px solid var(--c)}
+body.dark .game-card{background:color-mix(in srgb,var(--c) 20%,var(--surface))}
+body.contrast .game-card{background:var(--surface)}
+.game-card .big-ic{display:inline-flex;width:60px;height:60px;border-radius:16px;background:var(--c);color:#fff;align-items:center;justify-content:center;font-size:1.7rem;font-weight:800}
+.game-card .how{min-height:3.2em}
+/* 3 iPad 橫向雙欄 / Split View；直向單欄 */
+@media(min-width:900px){
+ main{max-width:1240px}
+ .grid{grid-template-columns:repeat(auto-fill,minmax(240px,1fr))}
+ #noteList{display:grid;grid-template-columns:1fr 1fr;gap:1rem;align-items:start}
+ .steps{grid-template-columns:repeat(3,1fr)}
+ .game-group .grid{grid-template-columns:1fr 1fr}
+}
+@media(min-width:700px) and (max-width:899px){
+ .grid{grid-template-columns:repeat(auto-fill,minmax(210px,1fr))}
+ .steps{grid-template-columns:repeat(3,1fr)}
+}
+@media(max-width:640px){
+ nav.main{display:none} /* 手機靠底部導航，頂部只留標題 */
+ .hero.slim h1{font-size:1.15rem}
+ .grid{grid-template-columns:repeat(auto-fill,minmax(150px,1fr))}
+ .subj{min-height:140px}
+ footer.bottom button{font-size:.8rem;padding:.25rem .1rem}
+ .note-tools{bottom:72px}
+ .note-tools button{padding:.4rem .3rem;font-size:.92rem}
+}
+/* 8 大字唔溢出 */
+body.big .grid{grid-template-columns:repeat(auto-fill,minmax(190px,1fr))}
+body.big footer.bottom button{font-size:.85rem}
+img,svg,canvas,table{max-width:100%}
+table{display:block;overflow-x:auto}
+/* 11 列印 A4 + 大字可選 */
+@page{size:A4;margin:14mm}
+@media print{
+ body{background:#fff!important;color:#000!important;font-size:13pt;line-height:1.6}
+ body.print-large{font-size:18pt;line-height:1.75}
+ header.top,footer.bottom,.no-print,.note-tools,.toast,details.group>summary{display:none!important}
+ details.group{border:none;box-shadow:none;padding:0}
+ main{max-width:none;padding:0}
+ .card{border:1pt solid #999;box-shadow:none;break-inside:avoid;margin-bottom:10pt}
+ .hero{background:#fff!important;color:#000;border:1.5pt solid #000}
+ .q{break-inside:avoid;border-bottom:.5pt solid #ccc;padding-bottom:8pt}
+ .opt{border:1pt solid #999;min-height:0}
+ a{color:#000;text-decoration:none}
+}

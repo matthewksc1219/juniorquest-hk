@@ -9,7 +9,7 @@ if(!PROFILES||!PROFILES.profiles){
 }
 if(!PROFILES.profiles[PROFILES.active])PROFILES.active=Object.keys(PROFILES.profiles)[0];
 let S=PROFILES.profiles[PROFILES.active].state||{};
-S=Object.assign({lang:"zh-Hant",mode:"general",grade:1,mood:"",stars:0,favs:[],done:{},review:[],settings:{},apiKeys:[],gameDone:{},sheetDone:0,planner:{date:"",subjects:[]},cards:{},activity:[],game2Done:{},attempts:{},transitionDone:{},mockDone:0},S);
+S=Object.assign({lang:"zh-Hant",mode:"general",grade:1,mood:"",stars:0,favs:[],done:{},review:[],settings:{},apiKeys:[],gameDone:{},sheetDone:0,planner:{date:"",subjects:[]},cards:{},activity:[],game2Done:{},attempts:{},transitionDone:{},mockDone:0,onboarded:false,oneByOne:false,printLarge:false},S);
 PROFILES.profiles[PROFILES.active].state=S;
 const save=()=>{PROFILES.profiles[PROFILES.active].state=S;localStorage.setItem("jq_profiles",JSON.stringify(PROFILES));localStorage.setItem("jq_state",JSON.stringify(S));};
 save();
@@ -41,6 +41,7 @@ function applySettings(){
   $("#appName").textContent=t("app"); $("#tagline").textContent=t("tagline");
   $("#navHome").textContent=t("home");$("#navGames").textContent=t("games");$("#navReview").textContent=t("review");$("#navCalm").textContent=t("calm");$("#navSettings").textContent=t("settings");
   $$("[data-i18n]").forEach(el=>el.textContent=t(el.dataset.i18n));
+  document.body.classList.toggle("print-large",!!S.printLarge);
 }
 // ---- 語音（逐句佇列、防冇聲）----
 let voices=[]; function loadVoices(){ try{voices=speechSynthesis.getVoices()}catch(e){voices=[]} }
@@ -79,28 +80,60 @@ function nav(hash){ location.hash=hash; }
 document.addEventListener("click",e=>{ const b=e.target.closest("[data-nav]"); if(b)nav("#/"+b.dataset.nav); });
 window.addEventListener("hashchange",render);
 function moodCount(){ return S.mood==="tired"?5:S.mood==="good"?15:10; }
-function subjCard(s){ return `<button class="card subj" style="--c:${s.color}" data-go="#/subject/${s.id}/notes" aria-label="${esc(subjName(s))}">
-  <span class="ic" aria-hidden="true">${esc(s.icon)}</span><b>${esc(subjName(s))}</b>
-  <span class="small muted">${s.elective?t("elective"):"S1–S3"} · 🎲 ${esc(s.game.name)}</span></button>`; }
-function viewHome(){
+function subjProgress(s){ const items=s.grades.flatMap(notes=>notes.flatMap(tp=>tp.points.map(pt=>tp.id+"|"+pt)));
+  const done=items.filter(id=>S.done[id]).length; return jqProgress(done,items.length); }
+function subjCard(s){ const pct=subjProgress(s);
+  return `<button class="card subj" style="--c:${s.color}" data-go="#/subject/${s.id}/notes" aria-label="${esc(subjName(s))}，${t("progressRing")} ${pct}%">
+  <span class="subj-top"><span class="ic" aria-hidden="true">${esc(s.icon)}</span>
+  <span class="ring" style="--pct:${pct}" role="img" aria-label="${t("progressRing")} ${pct}%"><span>${pct}%</span></span></span>
+  <b>${esc(subjName(s))}</b>
+  <span class="grade-tag">${s.elective?t("elective"):"S1–S3"}</span>
+  <span class="small muted">🎲 ${esc(s.game.name)}</span></button>`; }
+function subjectGroups(openCore){
   const core=JQ_DATA.subjects.filter(s=>!s.elective), elec=JQ_DATA.subjects.filter(s=>s.elective);
-  const steps=S.mood==="tired"?["睇一篇短筆記","玩一個小遊戲","去冷靜小站休息"]:["溫習一篇筆記","做一份工作紙","玩一個小遊戲"];
-  return `<section class="hero"><h1>${t("app")} JuniorQuest HK</h1><p>${t("tagline")}</p>
-  <p>⭐ ${t("stars")}：<b>${S.stars}</b> · ${t("noAds")} · ${t("offline")}</p>
-  <div class="row"><button class="primary" data-go="#/games">🎲 ${t("games")}</button>
-  <button data-go="#/support">♥ ${t("support")}</button><button data-go="#/ai">✦ ${t("ai")}</button></div>
-  <div class="row"><button data-go="#/planner">🗓 ${t("planner")}</button><button data-go="#/flashcards">🃏 ${t("flashcards")}</button><button data-go="#/search">🔎 ${t("searchAll")}</button><button data-go="#/teacher">🧑‍🏫 ${t("teacher")}</button></div>
-  <div class="row"><button data-go="#/mastery">🗺 ${t("mastery")}</button><button data-go="#/transition">🎒 ${t("transition")}</button><button data-go="#/guide">📖 ${t("guide")}</button><button data-go="#/feedback">✏️ ${t("feedback")}</button></div></section>
-  <div class="card hide-focus"><h2>${t("mood")}</h2><div class="row" role="group" aria-label="mood">
+  return `<details class="group" ${openCore?"open":""}><summary>${t("coreSubjects")}（15）</summary>
+  <div class="grid">${core.map(subjCard).join("")}</div></details>
+  <details class="group"><summary>${t("electiveSubjects")}（2）</summary>
+  <p class="small muted">${t("elective")}</p><div class="grid">${elec.map(subjCard).join("")}</div></details>`;
+}
+function viewSubjects(){ return `<h1>▦ ${t("subjects")}</h1><p class="muted">${t("previewNext")}：揀一科 → 筆記／工作紙／遊戲／默書，隨時返回休息。</p>${subjectGroups(true)}`; }
+function viewMe(){
+  return `<h1>☺ ${t("me")}</h1>
+  <div class="card"><p><b>${esc(PROFILES.profiles[PROFILES.active].name)}</b> · ⭐ ${t("stars")}：<b>${S.stars}</b>（只升不跌）</p>
+  <p class="small muted">${t("gradeLabel")}：S${S.grade} · ${t("noAds")} · 資料只存裝置</p></div>
+  <div class="grid">
+  <button class="card menu-card" data-go="#/support">♥<b>${t("support")}</b></button>
+  <button class="card menu-card" data-go="#/settings">⚙<b>${t("settings")}</b></button>
+  <button class="card menu-card" data-go="#/parent">▤<b>${t("parent")}</b></button>
+  <button class="card menu-card" data-go="#/calm">🌿<b>${t("calm")}</b></button>
+  <button class="card menu-card" data-go="#/mastery">🗺<b>${t("mastery")}</b></button>
+  <button class="card menu-card" data-go="#/guide">📖<b>${t("guide")}</b></button></div>`;
+}
+function viewHome(){
+  const tired=S.mood==="tired";
+  const steps=tired?[["睇一篇短筆記","#/subject/chi/notes"],["玩一個小遊戲","#/games"],["去冷靜小站休息","#/calm"]]
+    :[["溫習一篇筆記","#/subject/chi/notes"],["做一份工作紙","#/subject/math/worksheet"],["玩一個小遊戲","#/games"]];
+  const onboard=S.onboarded?"":`<div class="card onboard"><h2>👋 ${t("welcome")}</h2><p>${t("welcomeSteps")}</p>
+  <div class="row" role="group" aria-label="${t("gradeLabel")}">${[1,2,3].map(g=>`<button data-onboard-grade="${g}" aria-pressed="${S.grade===g}">S${g}</button>`).join("")}
+  <button data-go="#/support">♥ ${t("support")}</button>
+  <button class="primary" id="onboardDone">${t("startNow")}</button></div></div>`;
+  return `<section class="hero slim"><h1>${t("app")} <span class="hero-en">JuniorQuest HK</span></h1>
+  <p class="hero-meta">⭐ ${S.stars} · S${S.grade} · ${t("noAds")}</p></section>
+  ${onboard}
+  <div class="card today"><h2>✓ ${t("todaySteps")}</h2>
+  <ol class="steps">${steps.map(([label,hash],i)=>`<li><button class="step-btn" data-go="${hash}"><span class="step-n" aria-hidden="true">${i+1}</span>${label}</button></li>`).join("")}</ol>
+  <div class="row mood-row" role="group" aria-label="${t("mood")}"><span class="small muted">${t("mood")}：</span>
   ${[["good","moodGood"],["ok","moodOk"],["tired","moodTired"]].map(([v,k])=>`<button data-mood="${v}" aria-pressed="${S.mood===v}">${t(k)}</button>`).join("")}</div>
-  <p class="small muted">心情會調節建議題量：而家建議一次做 ${moodCount()} 題。隨時可以休息，唔會扣星。</p></div>
-  <div class="card"><h2>✓ ${t("todaySteps")}</h2><ol>${steps.map(s=>`<li>${s}</li>`).join("")}</ol>
-  <p class="small muted">${t("previewNext")}：揀科目 → 睇筆記／做工作紙／玩遊戲，每一步都可以返回同休息。</p></div>
-  <h2>${t("core")}（15）</h2><div class="grid">${core.map(subjCard).join("")}</div>
-  <h2>${t("elective")}</h2><div class="grid">${elec.map(subjCard).join("")}</div>
-  <p class="small muted">${t("contentNote")}</p>`;
+  <p class="small muted">建議一次做 ${moodCount()} 題，隨時休息，唔會扣星。${t("previewNext")}：揀科目 → 筆記／工作紙／遊戲。</p></div>
+  ${subjectGroups(false)}
+  <details class="group"><summary>${t("tools")}</summary><div class="grid tools-grid">
+  ${[["#/planner","🗓",t("planner")],["#/flashcards","🃏",t("flashcards")],["#/search","🔎",t("searchAll")],["#/teacher","🧑‍🏫",t("teacher")],["#/mastery","🗺",t("mastery")],["#/transition","🎒",t("transition")],["#/ai","✦",t("ai")],["#/guide","📖",t("guide")],["#/feedback","✏️",t("feedback")],["#/support","♥",t("support")]].map(([h,ic,label])=>`<button class="card menu-card" data-go="${h}">${ic}<b>${label}</b></button>`).join("")}
+  </div></details>
+  <p class="small muted">${t("contentNote")} ${t("offline")}</p>`;
 }
 function bindHome(){ $$("[data-go]").forEach(b=>b.onclick=()=>nav(b.dataset.go));
+  $$("[data-onboard-grade]").forEach(b=>b.onclick=()=>{S.grade=+b.dataset.onboardGrade;save();render();});
+  const od=$("#onboardDone"); if(od)od.onclick=()=>{S.onboarded=true;save();render();toast("好，慢慢嚟，一步一步。");};
   $$("[data-mood]").forEach(b=>b.onclick=()=>{S.mood=b.dataset.mood;save();render();toast("收到，題量建議已調節。");}); }
 function subjectHeader(s,tab){
   const tabs=[["notes","notes"],["checklist","checklist"],["worksheet","worksheet"],["resources","resources"],["dictation","dictation"],["interactive","interactive"]];
@@ -116,13 +149,13 @@ function viewNotes(s){
   return subjectHeader(s,"notes")+diagramHTML(s)+`<label>${t("search")}<input id="noteSearch" type="search" placeholder="${t("search")}"></label>
   <div id="noteList">${topics.map(tp=>`<article class="card note" data-search="${esc(tp.title+tp.points.join()+tp.vocab.join())}">
     <h2>${esc(tp.title)} <span class="small muted">S${S.grade}</span></h2>
-    ${tp.points.map(p=>`<p tabindex="0">• ${kwBold(p,tp.vocab)}</p>`).join("")}
-    <p><b>${t("example")}：</b>${esc(tp.example)}</p>
-    <p><b>${t("mistake")}：</b>${esc(tp.mistake)}</p>
-    <p><b>${t("memory")}：</b>${esc(tp.memory)}</p>
-    <p><b>${t("vocab")}：</b>${tp.vocab.map(esc).join("、")}</p>
+    <section class="note-sec sec-points"><h3>${t("keyPoints")}</h3>${tp.points.map(p=>`<p tabindex="0">• ${kwBold(p,tp.vocab)}</p>`).join("")}</section>
+    <section class="note-sec sec-example"><h3>${t("example")}</h3><p>${esc(tp.example)}</p></section>
+    <section class="note-sec sec-mistake"><h3>${t("mistake")}</h3><p>${esc(tp.mistake)}</p></section>
+    <section class="note-sec sec-memory"><h3>${t("memory")}</h3><p>${esc(tp.memory)}</p></section>
+    <section class="note-sec sec-vocab"><h3>${t("vocab")}</h3><p>${tp.vocab.map(v=>`<span class="vocab-chip">${esc(v)}</span>`).join(" ")}</p></section>
     ${S.lang!=="zh-Hant"&&tp.summary?`<p class="feedback"><b>${t("summary")}：</b>${esc(tp.summary[S.lang]||"")}</p>`:""}
-    <div class="row"><button data-read="${esc(tp.title+"。"+tp.points.join("。"))}">🔊 ${t("read")}</button>
+    <div class="row note-tools"><button data-read="${esc(tp.title+"。"+tp.points.join("。"))}">🔊 ${t("read")}</button>
     <button data-stop="1">${t("stop")}</button>
     <button data-fav="${tp.id}" aria-pressed="${S.favs.includes(tp.id)}">♥ ${t("fav")}</button>
     <button data-feedback="${esc(tp.title)}">✏️ ${t("feedback")}</button></div></article>`).join("")}</div>`;
@@ -135,13 +168,15 @@ function viewChecklist(s){
   <div class="progress" role="progressbar" aria-valuenow="${pct}" aria-valuemin="0" aria-valuemax="100"><i style="width:${pct}%"></i></div>
   ${items.map(i=>`<div class="switch-row"><input type="checkbox" data-check="${esc(i.id)}" ${S.done[i.id]?"checked":""} id="c-${esc(i.id)}"><label for="c-${esc(i.id)}">${esc(i.label)}</label></div>`).join("")}</div>`;
 }
-let sheet=null,sheetAns={};
+let sheet=null,sheetAns={},sheetIdx=0;
 function viewWorksheet(s){
   return subjectHeader(s,"worksheet")+`<div class="card no-print"><h2>${t("worksheet")}</h2>
   <p class="small muted">${t("timerOff")} · 答錯唔扣星，有三級提示 · ${t("scoreNote")}</p>
   <div class="row"><label>${t("grade")}<select id="wsGrade"><option value="0">${t("all")}</option>${[1,2,3].map(g=>`<option value="${g}" ${S.grade===g?"selected":""}>S${g}</option>`).join("")}</select></label>
   <label>${t("questionCount")}<select id="wsCount">${[5,10,15,20].map(n=>`<option ${n===moodCount()?"selected":""}>${n}</option>`).join("")}</select></label>
   <label>${t("difficulty")}<select id="wsDiff"><option value="1">${t("easy")}</option><option value="0" selected>${t("mixed")}</option><option value="2">${t("challenge")}</option></select></label></div>
+  <div class="switch-row"><input type="checkbox" id="wsOne" ${S.oneByOne?"checked":""}><label for="wsOne">${t("oneByOne")}</label></div>
+  <div class="switch-row"><input type="checkbox" id="wsPrintLarge" ${S.printLarge?"checked":""}><label for="wsPrintLarge">${t("printLarge")} <span class="small muted">${t("printHint")}</span></label></div>
   <div class="row"><button class="primary" id="wsGen">${t("start")}</button>
   <button id="wsPrint">${t("worksheetPrint")}</button><button id="wsAnsPrint">${t("answerPrint")}</button></div></div>
   <div id="wsArea"></div>`;
@@ -184,10 +219,19 @@ function recordSheetAttempts(list,ansObj){
 }
 function renderSheet(s,showAns){
   const area=$("#wsArea"); if(!sheet||!area){if(area)area.innerHTML="";return;}
-  area.innerHTML=`<div class="card"><h2>${esc(subjName(s))} ${t("worksheet")}${showAns?"（答案紙）":""}</h2>
-  ${sheet.map((q,i)=>questionHTML(q,i,sheetAns[i],showAns)).join("")}
+  const one=S.oneByOne&&!showAns; sheetIdx=Math.min(Math.max(sheetIdx,0),sheet.length-1);
+  const list=one?[sheet[sheetIdx]]:sheet;
+  area.innerHTML=`<div class="card focus-sheet"><h2>${esc(subjName(s))} ${t("worksheet")}${showAns?"（答案紙）":""}</h2>
+  ${one?`<p class="small muted" aria-live="polite">${t("questionProgress").replace("{a}",sheetIdx+1).replace("{b}",sheet.length)}</p>
+  <div class="progress" role="progressbar" aria-valuenow="${sheetIdx+1}" aria-valuemin="1" aria-valuemax="${sheet.length}"><i style="width:${Math.round((sheetIdx+1)/sheet.length*100)}%"></i></div>`:""}
+  ${list.map(q=>questionHTML(q,sheet.indexOf(q),sheetAns[sheet.indexOf(q)],showAns)).join("")}
+  ${one?`<div class="row no-print focus-nav"><button id="wsPrev" ${sheetIdx===0?"disabled":""}>← ${t("prevQ")}</button>
+  <button id="wsNext" ${sheetIdx>=sheet.length-1?"disabled":""}>${t("nextQ")} →</button><button data-go="#/calm">${t("rest")}</button></div>`:""}
   ${showAns?"":`<div class="row no-print"><button class="primary" id="wsSubmit">${t("submit")}</button><button data-go="#/calm">${t("rest")}</button></div>`}
   <div id="wsResult"></div></div>`;
+  const pv=$("#wsPrev"),nx=$("#wsNext");
+  if(pv)pv.onclick=()=>{sheetIdx--;renderSheet(s,false);};
+  if(nx)nx.onclick=()=>{sheetIdx++;renderSheet(s,false);};
   bindQuestions("#wsArea",sheet,sheetAns);
   const sub=$("#wsSubmit"); if(sub)sub.onclick=()=>{
     const ans=sheet.map((_,i)=>sheetAns[i]); const r=jqGradeWorksheet(sheet,ans);
@@ -255,14 +299,17 @@ let gameFilter={type:"all",grade:"all"};
 function viewGames(){
   const types=["all","match","order","classify","scenario","sim"];
   const list=JQ_DATA.subjects.filter(s=>gameFilter.type==="all"||s.game.type===gameFilter.type);
+  const card=(s,g,route,done)=>`<div class="card game-card" style="--c:${s.color}">
+    <span class="ic big-ic" aria-hidden="true">${esc(s.icon)}</span>
+    <p class="small muted">${esc(subjName(s))} · ${g.grade||"S1–S3"} · ${done?"✓ 玩過（可以再玩）":"未玩過"}</p>
+    <h3>${esc(g.name)}</h3><p class="how"><b>${t("howToPlay")}：</b>${esc(g.how)}</p>
+    <button class="primary" data-go="#/${route}/${s.id}">▶ ${t("play")}</button></div>`;
   return `<h1>🎲 ${t("games")}</h1><p class="muted">${t("timerOff")} · 唔扣分唔排名 · 三級提示 · 隨時休息跳過重玩 · 鍵盤同觸控都玩到，唔使拖拉。</p>
   <div class="row" role="group" aria-label="${t("filterType")}">${types.map(x=>`<button data-gtype="${x}" aria-pressed="${gameFilter.type===x}">${x==="all"?t("all"):t(x)}</button>`).join("")}</div>
-  <div class="grid" style="margin-top:1rem">${list.map(s=>`<div class="card" style="border-top:10px solid ${s.color}">
-    <p><span aria-hidden="true">${esc(s.icon)}</span> <b>${esc(subjName(s))}</b> <span class="small muted">${s.game.grade} · ${t(s.game.type)}</span></p>
-    <h3>${esc(s.game.name)}</h3><p class="small">${esc(s.game.how)}</p>
-    <p class="small muted">${S.gameDone[s.id]?"✓ 玩過（可以再玩）":"未玩過"}</p>
-    <button class="primary" data-go="#/play/${s.id}">▶ ${t("play")}</button></div>`).join("")}</div>
-  <h2>${t("game2")}（17 科）</h2><div class="grid">${JQ_DATA.subjects.map(s=>`<div class="card" style="border-top:10px solid ${s.color}"><p><span aria-hidden="true">${esc(s.icon)}</span> <b>${esc(subjName(s))}</b> <span class="small muted">S1–S3</span></p><h3>${esc(s.game2?s.game2.name:"")}</h3><p class="small">${esc(s.game2?s.game2.how:"")}</p><p class="small muted">${(S.game2Done||{})[s.id]?"✓ 玩過（可以再玩）":"未玩過"}</p><button class="primary" data-go="#/play2/${s.id}">▶ ${t("play")}</button></div>`).join("")}</div>`;
+  ${list.length?JQ_DATA.subjects.filter(s=>list.includes(s)).map(s=>`<section class="game-group" aria-label="${esc(subjName(s))}">
+    <h2><span aria-hidden="true">${esc(s.icon)}</span> ${esc(subjName(s))}</h2>
+    <div class="grid">${card(s,s.game,"play",S.gameDone[s.id])}${s.game2?card(s,s.game2,"play2",(S.game2Done||{})[s.id]):""}</div></section>`).join("")
+  :`<div class="card empty"><p>呢個分類暫時冇遊戲，揀「${t("all")}」睇全部。</p></div>`}`;
 }
 function gameShell(s,inner){
   return `<div class="card game-area" style="border-top:10px solid ${s.color}"><h1>🎲 ${esc(s.game.name)}</h1>
@@ -370,7 +417,7 @@ function viewReview(){
   return `<h1>↻ ${t("review")}</h1><p class="muted">錯題同默書錯字會喺 1／3／7 日後提醒重溫。呢個唔係「弱項」標籤，係幫記憶嘅節奏。</p>
   ${list.length?`<div class="card"><table><tr><th>內容</th><th>重溫日期</th><th>階段</th><th></th></tr>
   ${list.map((r,i)=>`<tr><td>${esc(r.label)}</td><td>${r.date}${r.date<=today?"（今日或之前）":""}</td><td>${r.stage} 日</td>
-  <td><button data-review-done="${i}">✓ 完成</button></td></tr>`).join("")}</table></div>`:`<div class="card"><p>暫時未有重溫項目。做工作紙、默書或玩遊戲之後，答錯嘅會自動加入。</p></div>`}`;
+  <td><button data-review-done="${i}">✓ 完成</button></td></tr>`).join("")}</table></div>`:`<div class="card empty"><p>🌿 ${t("emptyReview")}</p><div class="row"><button class="primary" data-go="#/games">🎲 ${t("games")}</button><button data-go="#/subjects">▦ ${t("subjects")}</button><button data-go="#/calm">🌿 ${t("calm")}</button></div></div>`}`;
 }
 function viewCalm(){
   return `<div class="card calm"><h1>🌿 ${t("calm")}</h1><p>${t("previewNext")}：跟住圓圈慢慢呼吸，幾時停都可以，之後返去學習或者休息。</p>
@@ -407,7 +454,7 @@ function viewSettings(){
   <div class="card"><h2>♿ ${t("a11y")}</h2><p>WCAG 2.2 AA 審核摘要：科目色對比全部 ≥4.5:1、主要按鈕 ≥56px、焦點可見、鍵盤可達、跳至內容連結、減少動畫、四闊度實測唔溢出。詳見倉庫 docs/accessibility-audit-v1.2.md。真機螢幕閱讀器未驗，唔聲稱完美。</p></div>
   <div class="card"><h2>備份</h2><p class="small muted">資料只存裝置。匯出剔除 AI Key。</p>
   <div class="row"><button id="expBtn">${t("export")}</button><label class="btn">${t("import")}<input type="file" id="impFile" accept=".json" hidden></label></div>
-  <p class="small muted">${t("version")} 1.2.0 · ${t("noAds")} · ${t("offline")}</p></div>`;
+  <p class="small muted">${t("version")} 1.3.0 · ${t("noAds")} · ${t("offline")}</p></div>`;
 }
 function viewParent(){
   const doneCount=Object.values(S.done).filter(Boolean).length;
@@ -476,10 +523,12 @@ function bindSubject(s,tab){
   }
   if(tab==="checklist")$$("[data-check]").forEach(c=>c.onchange=()=>{S.done[c.dataset.check]=c.checked;save();render();});
   if(tab==="worksheet"){
+    const one=$("#wsOne"); if(one)one.onchange=()=>{S.oneByOne=one.checked;save();sheetIdx=0;if(sheet)renderSheet(s,false);};
+    const pl=$("#wsPrintLarge"); if(pl)pl.onchange=()=>{S.printLarge=pl.checked;save();applySettings();};
     $("#wsGen").onclick=async()=>{toast("載入題庫中…");try{const qs=await loadQuestions(s.id);
       sheet=jqMakeWorksheet(qs,s.id,+$("#wsGrade").value,+$("#wsCount").value,+$("#wsDiff").value);
-      sheetAns={};renderSheet(s,false);toast(`已生成 ${sheet.length} 題（混合題型），慢慢做。`);}catch(e){toast("題庫載入唔到，請檢查網絡再試。");}};
-    $("#wsPrint").onclick=()=>{if(!sheet){toast("先生成工作紙。");return;}renderSheet(s,false);window.print();};
+      sheetAns={};sheetIdx=0;renderSheet(s,false);toast(`已生成 ${sheet.length} 題（混合題型），慢慢做。`);}catch(e){toast("題庫載入唔到，請檢查網絡再試。");}};
+    $("#wsPrint").onclick=()=>{if(!sheet){toast("先生成工作紙。");return;}const keep=S.oneByOne;S.oneByOne=false;renderSheet(s,false);window.print();S.oneByOne=keep;renderSheet(s,false);};
     $("#wsAnsPrint").onclick=()=>{if(!sheet){toast("先生成工作紙。");return;}renderSheet(s,true);window.print();};
   }
   if(tab==="dictation"){
@@ -548,6 +597,8 @@ function render(){
   else if(parts[0]==="calm"){ app.innerHTML=viewCalm(); bindCommon();
     const cb=$("#calmTimer"); if(cb)cb.onclick=()=>{let n=60;$("#calmMsg").textContent="休息中…"+n+" 秒";
       const iv=setInterval(()=>{n--;if(n<=0){clearInterval(iv);$("#calmMsg").textContent="休息完，慢慢返嚟。";}else $("#calmMsg").textContent="休息中…"+n+" 秒";},1000);}; }
+  else if(parts[0]==="subjects"){ app.innerHTML=viewSubjects(); bindCommon(); }
+  else if(parts[0]==="me"){ app.innerHTML=viewMe(); bindCommon(); }
   else if(parts[0]==="support"){ app.innerHTML=viewSupport(); bindCommon(); }
   else if(parts[0]==="settings"){ app.innerHTML=viewSettings(); bindCommon(); }
   else if(parts[0]==="parent"){ app.innerHTML=viewParent(); bindCommon(); }
@@ -564,6 +615,8 @@ function render(){
   else if(parts[0]==="feedback"){ app.innerHTML=viewFeedback(); bindFeedback(); }
   else { app.innerHTML=viewHome(); bindCommon(); }
   document.title=t("app")+" JuniorQuest HK";
+  $$("footer.bottom button").forEach(b=>{const on=b.dataset.nav===parts[0]||(b.dataset.nav==="subjects"&&parts[0]==="subject")||(b.dataset.nav==="me"&&["settings","support","parent"].includes(parts[0]));
+    b.classList.toggle("active",on); if(on)b.setAttribute("aria-current","page"); else b.removeAttribute("aria-current");});
   if(S.settings.restReminder&&!sessionStorage.getItem("jq_rest_shown")){sessionStorage.setItem("jq_rest_shown","1");
     setTimeout(()=>toast("溫和提醒：學一陣記得休息飲水，唔會扣分。"),60000);}
 }
@@ -589,6 +642,8 @@ if(location.search.includes("selftest")){
   ok("qrLocal",!!(window.JQQRCode&&window.JQQRCode.makeQr("JQ-TEST").getModuleCount()>=21));
   ok("search",jqSearchAll(JQ_DATA,"比喻").length>=1);
   ok("planner",jqPlanDays("2026-12-28","2026-12-21",["math"],"ok")[0].steps.length===3);
+  ok("bottomNav5",document.querySelectorAll("footer.bottom button").length===5);
+  ok("i18nV13",!!(JQ_I18N["zh-Hant"].subjects&&JQ_I18N.en.me&&JQ_I18N["zh-Hans"].oneByOne));
   const d=document.createElement("div");d.id="selftest";d.textContent=out.join(" | ")+" | width="+window.innerWidth+" scrollW="+document.documentElement.scrollWidth;
   document.body.appendChild(d);
 }
@@ -765,6 +820,7 @@ function viewMock(s){
   <label>${t("questionCount")}<select id="mockCount"><option>10</option><option selected>15</option><option>20</option><option>24</option></select></label>
   <label>計時<select id="mockMins"><option value="0" selected>唔限時（預設）</option><option value="15">15 分鐘</option><option value="30">30 分鐘</option><option value="45">45 分鐘</option></select></label></div>
   <div class="switch-row"><input type="checkbox" id="mockExtra"><label for="mockExtra">SEN 延時（計時 ×1.5）</label></div>
+  <div class="switch-row"><input type="checkbox" id="mockOne" ${S.oneByOne?"checked":""}><label for="mockOne">${t("oneByOne")}</label></div>
   <div class="switch-row"><input type="checkbox" id="mockRest" checked><label for="mockRest">分段休息（可暫停計時去冷靜小站）</label></div>
   <div class="row"><button class="primary" id="mockGen">${t("start")}</button><span id="mockClock" role="timer" aria-label="剩餘時間"></span>
   <button id="mockPause" hidden>⏸ 休息暫停</button></div></div><div id="mockArea"></div>`;
@@ -773,10 +829,19 @@ function bindMock(s){
   bindCommon(); clearInterval(mockTimer);
   const renderMock=(showAns)=>{
     const area=$("#mockArea"); if(!mockState||!area)return;
-    area.innerHTML=`<div class="card"><h2>${esc(subjName(s))} ${t("mock")}${showAns?"（答案同解釋）":""}</h2>
-    ${mockState.list.map((q,i)=>questionHTML(q,i,mockState.ans[i],showAns)).join("")}
+    const one=S.oneByOne&&!showAns; mockState.idx=Math.min(Math.max(mockState.idx||0,0),mockState.list.length-1);
+    const mlist=one?[mockState.list[mockState.idx]]:mockState.list;
+    area.innerHTML=`<div class="card focus-sheet"><h2>${esc(subjName(s))} ${t("mock")}${showAns?"（答案同解釋）":""}</h2>
+    ${one?`<p class="small muted" aria-live="polite">${t("questionProgress").replace("{a}",mockState.idx+1).replace("{b}",mockState.list.length)}</p>
+    <div class="progress" role="progressbar" aria-valuenow="${mockState.idx+1}" aria-valuemin="1" aria-valuemax="${mockState.list.length}"><i style="width:${Math.round((mockState.idx+1)/mockState.list.length*100)}%"></i></div>`:""}
+    ${mlist.map(q=>questionHTML(q,mockState.list.indexOf(q),mockState.ans[mockState.list.indexOf(q)],showAns)).join("")}
+    ${one?`<div class="row no-print focus-nav"><button id="mockPrev" ${mockState.idx===0?"disabled":""}>← ${t("prevQ")}</button>
+    <button id="mockNext" ${mockState.idx>=mockState.list.length-1?"disabled":""}>${t("nextQ")} →</button><button data-go="#/calm">${t("rest")}</button></div>`:""}
     ${showAns?"":`<div class="row no-print"><button class="primary" id="mockSubmit">${t("submit")}</button><button data-go="#/calm">${t("rest")}</button></div>`}
     <div id="mockResult"></div></div>`;
+    const mp=$("#mockPrev"),mn=$("#mockNext");
+    if(mp)mp.onclick=()=>{mockState.idx--;renderMock(false);};
+    if(mn)mn.onclick=()=>{mockState.idx++;renderMock(false);};
     bindQuestions("#mockArea",mockState.list,mockState.ans);
     const sub=$("#mockSubmit"); if(sub)sub.onclick=()=>finishMock(s,renderMock);
     bindHome();
@@ -795,7 +860,8 @@ function bindMock(s){
   $("#mockGen").onclick=async()=>{
     toast("載入題庫中…");
     try{const qs=await loadQuestions(s.id);
-      mockState={list:jqMakeWorksheet(qs,s.id,+$("#mockGrade").value,+$("#mockCount").value,0),ans:{},done:false,paused:false};
+      S.oneByOne=$("#mockOne").checked; save();
+      mockState={list:jqMakeWorksheet(qs,s.id,+$("#mockGrade").value,+$("#mockCount").value,0),ans:{},done:false,paused:false,idx:0};
       renderMock(false);
       let mins=+$("#mockMins").value; if(mins&&$("#mockExtra").checked)mins=Math.round(mins*1.5);
       const clock=$("#mockClock"),pauseBtn=$("#mockPause");
@@ -830,7 +896,7 @@ function offlineHTML(){
 }
 function bindProfilesOffline(){
   $$("[data-profile-switch]").forEach(b=>b.onclick=()=>{save();PROFILES.active=b.dataset.profileSwitch;
-    S=Object.assign({lang:"zh-Hant",mode:"general",grade:1,mood:"",stars:0,favs:[],done:{},review:[],settings:{},apiKeys:[],gameDone:{},sheetDone:0,planner:{date:"",subjects:[]},cards:{},activity:[],game2Done:{},attempts:{},transitionDone:{},mockDone:0},PROFILES.profiles[PROFILES.active].state||{});
+    S=Object.assign({lang:"zh-Hant",mode:"general",grade:1,mood:"",stars:0,favs:[],done:{},review:[],settings:{},apiKeys:[],gameDone:{},sheetDone:0,planner:{date:"",subjects:[]},cards:{},activity:[],game2Done:{},attempts:{},transitionDone:{},mockDone:0,onboarded:false,oneByOne:false,printLarge:false},PROFILES.profiles[PROFILES.active].state||{});
     save();applySettings();render();toast("已切換檔案："+PROFILES.profiles[PROFILES.active].name);});
   $$("[data-profile-rename]").forEach(b=>b.onclick=()=>{const name=prompt("檔案名稱",PROFILES.profiles[b.dataset.profileRename].name);
     if(name&&name.trim()){PROFILES.profiles[b.dataset.profileRename].name=name.trim().slice(0,20);save();render();}});
@@ -841,7 +907,7 @@ function bindProfilesOffline(){
     save();applySettings();render();toast("檔案已刪除。");});
   const add=$("#addProfile"); if(add)add.onclick=()=>{const name=($("#newProfileName").value||"").trim()||("學生 "+(Object.keys(PROFILES.profiles).length+1));
     const id="p"+Date.now().toString(36);
-    PROFILES.profiles[id]={name:name.slice(0,20),state:{lang:S.lang,mode:S.mode,grade:S.grade,mood:"",stars:0,favs:[],done:{},review:[],settings:{},apiKeys:[],gameDone:{},sheetDone:0,planner:{date:"",subjects:[]},cards:{},activity:[],game2Done:{},attempts:{},transitionDone:{},mockDone:0}};
+    PROFILES.profiles[id]={name:name.slice(0,20),state:{lang:S.lang,mode:S.mode,grade:S.grade,mood:"",stars:0,favs:[],done:{},review:[],settings:{},apiKeys:[],gameDone:{},sheetDone:0,planner:{date:"",subjects:[]},cards:{},activity:[],game2Done:{},attempts:{},transitionDone:{},mockDone:0,onboarded:false,oneByOne:false,printLarge:false}};
     save();render();toast("已新增檔案："+name);};
   $$("[data-offline]").forEach(b=>b.onclick=async()=>{const s=subj(b.dataset.offline);
     try{const qs=await loadQuestions(s.id);const pack=jqOfflinePack(s,qs);

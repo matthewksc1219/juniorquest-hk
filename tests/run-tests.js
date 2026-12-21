@@ -60,7 +60,7 @@ ok("i18n keys aligned x3",()=>{const a=Object.keys(L.JQ_I18N["zh-Hant"]).sort();
 ok("subject names trilingual",()=>data.subjects.forEach(s=>["zh-Hant","zh-Hans","en"].forEach(l=>assert.ok(s.name[l]))));
 ok("subject colors distinct",()=>assert.equal(new Set(data.subjects.map(s=>s.color)).size,17));
 
-ok("v1.2 version",()=>assert.equal(data.version,"1.2.0"));
+ok("v1.3 version",()=>assert.equal(data.version,"1.3.0"));
 ok("17 second games",()=>data.subjects.forEach(s=>assert.ok(s.game2&&s.game2.name&&s.game2.how,s.id)));
 ok("note summaries hans+en 153",()=>{let n=0;data.subjects.forEach(s=>s.grades.flat().forEach(x=>{assert.ok(x.summary&&x.summary["zh-Hans"]&&x.summary.en,x.id);n++;}));assert.equal(n,153);});
 ok("resources per subject per grade >=3",()=>{data.subjects.forEach(s=>{[1,2,3].forEach(g=>{
@@ -125,6 +125,9 @@ ok("lazy split files",()=>{const fs=require("fs");
   assert.ok(fs.existsSync(__dirname+"/../data-core.js"));
   data.subjects.forEach(s=>assert.ok(fs.existsSync(__dirname+"/../data/q-"+s.id+".js"),s.id));
   const core=fs.readFileSync(__dirname+"/../data-core.js","utf8");
-  assert.ok(core.length<200000,"core lazy size "+core.length);});
+  assert.ok(core.length<200000,"core lazy size "+core.length);
+  // 回歸：題庫檔寫 globalThis.JQ_QUESTIONS，core 唔可以用 const 另建物件（瀏覽器載入唔到）
+  assert.ok(!core.includes("const JQ_QUESTIONS"),"JQ_QUESTIONS must be globalThis");
+  assert.ok(core.includes("globalThis.JQ_QUESTIONS"),"JQ_QUESTIONS globalThis init");});
 console.log(`Node tests: ${pass} passed, ${fail} failed`);
 process.exit(fail?1:0);
