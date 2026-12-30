@@ -124,6 +124,8 @@ function bindSound(root){ (root||document).querySelectorAll("[data-speak]").forE
 function nav(hash){ location.hash=hash; }
 document.addEventListener("click",e=>{ const b=e.target.closest("[data-nav]"); if(b)nav("#/"+b.dataset.nav); });
 window.addEventListener("hashchange",render);
+window.addEventListener("scroll",()=>{const b=document.querySelector("#backTop");if(b)b.hidden=window.scrollY<600;},{passive:true});
+document.addEventListener("click",e=>{if(e.target.closest("#backTop"))window.scrollTo({top:0,behavior:"smooth"});});
 function moodCount(){ return S.mood==="tired"?5:S.mood==="good"?15:10; }
 function subjProgress(s){ const items=s.grades.flatMap(notes=>notes.flatMap(tp=>tp.points.map(pt=>tp.id+"|"+pt)));
   const done=items.filter(id=>S.done[id]).length; return jqProgress(done,items.length); }
@@ -177,7 +179,7 @@ function viewHome(){
   <p class="small muted">建議一次做 ${moodCount()} 題，隨時休息，唔會扣星。${t("previewNext")}：揀科目 → 筆記／工作紙／遊戲。</p></div>
   ${subjectGroups(false)}
   <details class="group"><summary>${t("tools")}</summary><div class="grid tools-grid">
-  ${[["#/planner","🗓",t("planner")],["#/flashcards","🃏",t("flashcards")],["#/search","🔎",t("searchAll")],["#/teacher","🧑‍🏫",t("teacher")],["#/mastery","🗺",t("mastery")],["#/transition","🎒",t("transition")],["#/ai","✦",t("ai")],["#/guide","📖",t("guide")],["#/feedback","✏️",t("feedback")],["#/deep","🚀",t("deep")],["#/badges","🏅",t("badges")],["#/coop","🤝",t("coop")],["#/writing","✍️",t("writingStudio")],["#/projects","🧭",t("projects")],["#/wrongbook","📕",t("wrongBook")],["#/classroom","🖥️",t("classroom")],["#/parentcards","💌",t("parentCards")],["#/support","♥",t("support")]].map(([h,ic,label])=>`<button class="card menu-card" data-go="${h}">${ic}<b>${label}</b></button>`).join("")}
+  ${[["#/planner","🗓",t("planner")],["#/flashcards","🃏",t("flashcards")],["#/search","🔎",t("searchAll")],["#/teacher","🧑‍🏫",t("teacher")],["#/mastery","🗺",t("mastery")],["#/transition","🎒",t("transition")],["#/ai","✦",t("ai")],["#/guide","📖",t("guide")],["#/feedback","✏️",t("feedback")],["#/deep","🚀",t("deep")],["#/badges","🏅",t("badges")],["#/coop","🤝",t("coop")],["#/writing","✍️",t("writingStudio")],["#/projects","🧭",t("projects")],["#/wrongbook","📕",t("wrongBook")],["#/classroom","🖥️",t("classroom")],["#/parentcards","💌",t("parentCards")],["#/v16","🌅","課程完整學習區"],["#/support","♥",t("support")]].map(([h,ic,label])=>`<button class="card menu-card" data-go="${h}">${ic}<b>${label}</b></button>`).join("")}
   </div></details>
   <p class="small muted">${t("contentNote")} ${t("offline")}</p>`;
 }
@@ -508,7 +510,7 @@ function viewSettings(){
   <div class="card"><h2>♿ ${t("a11y")}</h2><p>WCAG 2.2 AA 審核摘要：科目色對比全部 ≥4.5:1、主要按鈕 ≥56px、焦點可見、鍵盤可達、跳至內容連結、減少動畫、四闊度實測唔溢出。詳見倉庫 docs/accessibility-audit-v1.2.md。真機螢幕閱讀器未驗，唔聲稱完美。</p></div>
   <div class="card"><h2>備份</h2><p class="small muted">資料只存裝置。匯出剔除 AI Key。</p>
   <div class="row"><button data-go="#/backupqr">📱 ${t("backupQr")}</button><button id="expBtn">${t("export")}</button><label class="btn">${t("import")}<input type="file" id="impFile" accept=".json" hidden></label></div>
-  <p class="small muted">${t("version")} 1.5.0 · ${t("noAds")} · ${t("offline")}</p></div>`;
+  <p class="small muted">${t("version")} 1.6.0 · ${t("noAds")} · ${t("offline")}</p></div>`;
 }
 function viewParent(){
   const doneCount=Object.values(S.done).filter(Boolean).length;
@@ -637,6 +639,7 @@ function bindAI(){
 function render(){
   applySettings();
   const hash=location.hash||"#/home"; const parts=hash.replace("#/","").split("/");
+  try{if(parts[0]&&parts[0]!=="v16"&&parts[0]!=="home"){S.recent16=[parts[0],...((S.recent16||[]).filter(x=>x!==parts[0]))].slice(0,6);}}catch(e){}
   const app=$("#app"); let html="";
   if(parts[0]==="subject"&&subj(parts[1])){
     const s=subj(parts[1]),tab=parts[2]||"notes";
@@ -693,6 +696,25 @@ function render(){
   else if(parts[0]==="wrongbook"){ app.innerHTML=viewWrongBook(); bindWrongBook(); }
   else if(parts[0]==="classroom"){ app.innerHTML=viewClassroom(); bindClassroom(); }
   else if(parts[0]==="parentcards"){ app.innerHTML=viewParentCards(); bindCommon(); }
+  else if(parts[0]==="v16"){ app.innerHTML=v16Hub(); bindCommon(); }
+  else if(parts[0]==="matrix"){ app.innerHTML=viewMatrix(); bindCommon(); }
+  else if(parts[0]==="mindmap"){ app.innerHTML=viewMindmap(); bindMindmap(); }
+  else if(parts[0]==="formulas"){ app.innerHTML=viewFormulas(); bindFormulas(); }
+  else if(parts[0]==="models"){ app.innerHTML=viewModels(); bindModels(); }
+  else if(parts[0]==="listening16"){ app.innerHTML=viewListening(); bindListening(); }
+  else if(parts[0]==="chartmap"){ app.innerHTML=viewChartMap(); bindChartMap(); }
+  else if(parts[0]==="examtips"){ app.innerHTML=viewExamTips(); bindCommon(); }
+  else if(parts[0]==="projecttpl"){ app.innerHTML=viewProjectTpl(); bindCommon(); }
+  else if(parts[0]==="wrongpath"){ app.innerHTML=viewWrongPath(); bindCommon(); }
+  else if(parts[0]==="readhl"){ app.innerHTML=viewReadHl(); bindReadHl(); }
+  else if(parts[0]==="daily16"){ app.innerHTML=viewDaily16(); bindDaily16(); }
+  else if(parts[0]==="strandbadges"){ app.innerHTML=viewStrandBadges(); bindCommon(); }
+  else if(parts[0]==="offlinestatus"){ app.innerHTML=viewOfflineStatus(); bindCommon(); }
+  else if(parts[0]==="parentgrade"){ app.innerHTML=viewParentGrade(); bindCommon(); }
+  else if(parts[0]==="p6s1"){ app.innerHTML=viewP6S1(); bindP6S1(); }
+  else if(parts[0]==="aistudy"){ app.innerHTML=viewAiStudy(); bindAiStudy(); }
+  else if(parts[0]==="dictpack"){ app.innerHTML=viewDictPack(); bindDictPack(); }
+  else if(parts[0]==="strokes"){ app.innerHTML=viewStrokes(); bindStrokes(); }
   else { app.innerHTML=viewHome(); bindCommon(); }
   document.title=t("app")+" JuniorQuest HK";
   $$("footer.bottom button").forEach(b=>{const on=b.dataset.nav===parts[0]||(b.dataset.nav==="subjects"&&parts[0]==="subject")||(b.dataset.nav==="me"&&["settings","support","parent"].includes(parts[0]));

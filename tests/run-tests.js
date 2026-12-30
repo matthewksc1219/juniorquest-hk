@@ -6,11 +6,11 @@ let pass=0,fail=0;
 function ok(name,fn){try{fn();pass++;}catch(e){fail++;console.log("FAIL",name,e.message);}}
 ok("17 subjects",()=>assert.equal(data.subjects.length,17));
 ok("15 core + 2 elective",()=>{assert.equal(data.subjects.filter(s=>!s.elective).length,15);assert.equal(data.subjects.filter(s=>s.elective).length,2);});
-ok("each subject 3 grades x 3 notes",()=>data.subjects.forEach(s=>{assert.equal(s.grades.length,3);s.grades.forEach(g=>assert.equal(g.length,3));}));
-ok("153 notes total",()=>assert.equal(data.subjects.reduce((a,s)=>a+s.grades.flat().length,0),153));
+ok("each subject 3 grades x 6 notes",()=>data.subjects.forEach(s=>{assert.equal(s.grades.length,3);s.grades.forEach(g=>assert.equal(g.length,6));}));
+ok("306 notes total",()=>assert.equal(data.subjects.reduce((a,s)=>a+s.grades.flat().length,0),306));
 ok("notes have points/example/mistake/memory/vocab",()=>data.subjects.forEach(s=>s.grades.flat().forEach(n=>{
   assert.ok(n.points.length>=2&&n.example&&n.mistake&&n.memory&&n.vocab.length>=3,n.title);})));
-ok("1224 questions",()=>assert.equal(data.questions.length,1224));
+ok("1530 questions",()=>assert.equal(data.questions.length,1530));
 ok("question answers valid",()=>data.questions.forEach(q=>{
   if(q.options){assert.equal(q.options.length,4,q.id);assert.ok(q.answer>=0&&q.answer<4);assert.equal(new Set(q.options).size,4,q.q);}
   else if(q.kind==="fill")assert.ok(q.answerText,q.id);
@@ -60,9 +60,9 @@ ok("i18n keys aligned x3",()=>{const a=Object.keys(L.JQ_I18N["zh-Hant"]).sort();
 ok("subject names trilingual",()=>data.subjects.forEach(s=>["zh-Hant","zh-Hans","en"].forEach(l=>assert.ok(s.name[l]))));
 ok("subject colors distinct",()=>assert.equal(new Set(data.subjects.map(s=>s.color)).size,17));
 
-ok("v1.5 version",()=>assert.equal(data.version,"1.5.0"));
+ok("v1.6 version",()=>assert.equal(data.version,"1.6.0"));
 ok("17 second games",()=>data.subjects.forEach(s=>assert.ok(s.game2&&s.game2.name&&s.game2.how,s.id)));
-ok("note summaries hans+en 153",()=>{let n=0;data.subjects.forEach(s=>s.grades.flat().forEach(x=>{assert.ok(x.summary&&x.summary["zh-Hans"]&&x.summary.en,x.id);n++;}));assert.equal(n,153);});
+ok("note summaries hans+en 306",()=>{let n=0;data.subjects.forEach(s=>s.grades.flat().forEach(x=>{assert.ok(x.summary&&x.summary["zh-Hans"]&&x.summary.en,x.id);n++;}));assert.equal(n,306);});
 ok("resources per subject per grade >=3",()=>{data.subjects.forEach(s=>{[1,2,3].forEach(g=>{
   const c=data.resources.filter(r=>{const m=r.grades.match(/S(\d)-S(\d)/);return (r.subs==="all"||r.subs.includes(s.id))&&m&&g>=+m[1]&&g<=+m[2];}).length;
   assert.ok(c>=3,s.id+" S"+g+"="+c);});});});
@@ -112,8 +112,8 @@ ok("offline pack per subject",()=>data.subjects.forEach(s=>{
   const pack=L.jqOfflinePack(s,data.questions.filter(q=>q.subject===s.id));
   assert.ok(pack.bytes>5000&&pack.bytes<80000,s.id+" "+pack.bytes);
   assert.ok(pack.text.includes("首次開啟需要網絡")&&pack.text.includes("答案")); }));
-ok("dictation sets 9 per subject",()=>data.subjects.forEach(s=>{
-  const sets=L.jqDictationSets(s);assert.equal(sets.length,9);
+ok("dictation sets 18 per subject",()=>data.subjects.forEach(s=>{
+  const sets=L.jqDictationSets(s);assert.equal(sets.length,18);
   assert.deepEqual([...new Set(sets.map(x=>x.grade))],[1,2,3]);
   sets.forEach(x=>assert.ok(x.words.length>=3));}));
 ok("transition no guarantee",()=>{assert.ok(L.JQ_TRANSITION.checklist.length>=6);
@@ -125,7 +125,7 @@ ok("lazy split files",()=>{const fs=require("fs");
   assert.ok(fs.existsSync(__dirname+"/../data-core.js"));
   data.subjects.forEach(s=>assert.ok(fs.existsSync(__dirname+"/../data/q-"+s.id+".js"),s.id));
   const core=fs.readFileSync(__dirname+"/../data-core.js","utf8");
-  assert.ok(core.length<200000,"core lazy size "+core.length);
+  assert.ok(core.length<260000,"core lazy size "+core.length);
   // 回歸：題庫檔寫 globalThis.JQ_QUESTIONS，core 唔可以用 const 另建物件（瀏覽器載入唔到）
   assert.ok(!core.includes("const JQ_QUESTIONS"),"JQ_QUESTIONS must be globalThis");
   assert.ok(core.includes("globalThis.JQ_QUESTIONS"),"JQ_QUESTIONS globalThis init");});
@@ -198,8 +198,8 @@ ok("wrong book graduation",()=>{
   b=L.jqUpdateWrongBook(b,q,false);assert.equal(b["math|方程"].graduated,false);
   const rows=L.jqWrongBookRows(b,{"chi|比喻":{subject:"chi",topic:"比喻",ok:1,total:3}});
   assert.equal(rows.length,2);});
-ok("notes deepened 153",()=>{let n=0;data.subjects.forEach(s=>s.grades.flat().forEach(x=>{
-  assert.ok(x.deepExample&&x.curriculum&&x.selfCheck,x.id);n++;}));assert.equal(n,153);});
+ok("notes deepened 306",()=>{let n=0;data.subjects.forEach(s=>s.grades.flat().forEach(x=>{
+  assert.ok(x.deepExample&&x.curriculum&&x.selfCheck,x.id);n++;}));assert.equal(n,306);});
 ok("resources expanded verified",()=>{
   assert.ok(data.resources.length>=56,data.resources.length);
   data.resources.forEach(r=>{assert.ok(r.verified,r.title);assert.ok(r.subsNote,r.title);});
@@ -217,5 +217,15 @@ ok("v15.js wired + glossary",()=>{
   assert.ok(fs2.readFileSync(__dirname+"/../app.js","utf8").includes("jqSplitSentences"));});
 ok("i18n v1.5 keys x3",()=>{["writingStudio","projects","wrongBook","classroom","parentCards","glossary","speakStatus","deepExample","curriculumMap","selfCheck"]
   .forEach(k=>["zh-Hant","zh-Hans","en"].forEach(l=>assert.ok(L.JQ_I18N[l][k],l+"/"+k)));});
+ok("v1.6 new topics have questions+cards source",()=>{
+  const newNotes=data.subjects.flatMap(s=>s.grades.flat()).filter(n=>["4","5","6"].includes(n.id.split("-").pop()));
+  assert.equal(newNotes.length,153);
+  newNotes.forEach(n=>assert.ok(data.questions.filter(q=>q.topic===n.title).length>=2,n.title));});
+ok("v16.js wired 10 items",()=>{
+  const v16=fs2.readFileSync(__dirname+"/../v16.js","utf8");
+  ["viewMatrix","viewMindmap","viewFormulas","viewModels","viewListening","viewChartMap","viewExamTips","viewProjectTpl","viewWrongPath","viewReadHl","jqMatrixRows"]
+    .forEach(k=>assert.ok(v16.includes(k),k));
+  assert.ok(fs2.readFileSync(__dirname+"/../index.html","utf8").includes("v16.js"));
+  assert.ok(fs2.readFileSync(__dirname+"/../app.js","utf8").includes('"matrix"'));});
 console.log(`Node tests: ${pass} passed, ${fail} failed`);
 process.exit(fail?1:0);

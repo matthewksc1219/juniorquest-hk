@@ -20,6 +20,7 @@
     <button data-nav="games" id="navGames">小遊戲大廳</button>
     <button data-nav="review" id="navReview">重溫清單</button>
     <button data-nav="calm" id="navCalm">冷靜小站</button>
+    <button data-nav="search" id="navSearch">🔎 搜尋</button>
     <button data-nav="settings" id="navSettings">設定</button>
   </nav>
 </header>
@@ -31,12 +32,14 @@
   <button data-nav="review"><span aria-hidden="true">↻</span><span data-i18n="review">重溫清單</span></button>
   <button data-nav="me"><span aria-hidden="true">☺</span><span data-i18n="me">我</span></button>
 </footer>
+<button id="backTop" aria-label="返回頂部" style="position:fixed;right:1rem;bottom:5.5rem;z-index:30;border-radius:99px;min-width:56px" hidden>↑ 頂</button>
 <div id="toast" class="toast" hidden role="status"></div>
 <script src="vendor/qrcode.js"></script>
 <script src="data-core.js"></script>
 <script src="logic.js"></script>
 <script src="deep.js"></script>
 <script src="v15.js"></script>
+<script src="v16.js"></script>
 <script src="app.js"></script>
 </body>
 </html>
