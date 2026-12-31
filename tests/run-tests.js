@@ -10,7 +10,7 @@ ok("each subject 3 grades x 6 notes",()=>data.subjects.forEach(s=>{assert.equal(
 ok("306 notes total",()=>assert.equal(data.subjects.reduce((a,s)=>a+s.grades.flat().length,0),306));
 ok("notes have points/example/mistake/memory/vocab",()=>data.subjects.forEach(s=>s.grades.flat().forEach(n=>{
   assert.ok(n.points.length>=2&&n.example&&n.mistake&&n.memory&&n.vocab.length>=3,n.title);})));
-ok("1530 questions",()=>assert.equal(data.questions.length,1530));
+ok("1682 questions",()=>assert.equal(data.questions.length,1682));
 ok("question answers valid",()=>data.questions.forEach(q=>{
   if(q.options){assert.equal(q.options.length,4,q.id);assert.ok(q.answer>=0&&q.answer<4);assert.equal(new Set(q.options).size,4,q.q);}
   else if(q.kind==="fill")assert.ok(q.answerText,q.id);
@@ -60,7 +60,7 @@ ok("i18n keys aligned x3",()=>{const a=Object.keys(L.JQ_I18N["zh-Hant"]).sort();
 ok("subject names trilingual",()=>data.subjects.forEach(s=>["zh-Hant","zh-Hans","en"].forEach(l=>assert.ok(s.name[l]))));
 ok("subject colors distinct",()=>assert.equal(new Set(data.subjects.map(s=>s.color)).size,17));
 
-ok("v1.6 version",()=>assert.equal(data.version,"1.6.0"));
+ok("v1.7 version",()=>assert.equal(data.version,"1.7.0"));
 ok("17 second games",()=>data.subjects.forEach(s=>assert.ok(s.game2&&s.game2.name&&s.game2.how,s.id)));
 ok("note summaries hans+en 306",()=>{let n=0;data.subjects.forEach(s=>s.grades.flat().forEach(x=>{assert.ok(x.summary&&x.summary["zh-Hans"]&&x.summary.en,x.id);n++;}));assert.equal(n,306);});
 ok("resources per subject per grade >=3",()=>{data.subjects.forEach(s=>{[1,2,3].forEach(g=>{
@@ -227,5 +227,18 @@ ok("v16.js wired 10 items",()=>{
     .forEach(k=>assert.ok(v16.includes(k),k));
   assert.ok(fs2.readFileSync(__dirname+"/../index.html","utf8").includes("v16.js"));
   assert.ok(fs2.readFileSync(__dirname+"/../app.js","utf8").includes('"matrix"'));});
+
+ok("v17 notes 76 complete fields",()=>{
+  const notes=[..."abc"].flatMap(x=>JSON.parse(fs2.readFileSync(__dirname+"/../docs/v17-notes-"+x+".json","utf8")));
+  assert.equal(notes.length,76);
+  notes.forEach(n=>{assert.ok(n.points.length>=3&&n.vocab.length>=5&&n.example&&n.mistake&&n.memory&&n.hans&&n.en,n.title);});
+  assert.equal(new Set(notes.map(n=>n.title)).size,76);});
+ok("v17 wired routes+diagram+resources",()=>{
+  const v17=fs2.readFileSync(__dirname+"/../v17.js","utf8");
+  ["viewTeachPack","viewPrintStrand","viewS3Choice","viewProjects2","viewCoop2","viewFeedback2","jqNoteDiagram","jqStrandResource","JQ_NA"]
+    .forEach(k=>assert.ok(v17.includes(k),k));
+  assert.ok(fs2.readFileSync(__dirname+"/../index.html","utf8").includes("v17.js"));
+  const app=fs2.readFileSync(__dirname+"/../app.js","utf8");
+  ["teachpack","printstrand","s3choice","projects2","coop2","feedback2"].forEach(k=>assert.ok(app.includes(k),k));});
 console.log(`Node tests: ${pass} passed, ${fail} failed`);
 process.exit(fail?1:0);

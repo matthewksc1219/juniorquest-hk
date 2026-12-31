@@ -201,6 +201,7 @@ function viewNotes(s){
   return subjectHeader(s,"notes")+diagramHTML(s)+`<label>${t("search")}<input id="noteSearch" type="search" placeholder="${t("search")}"></label>
   <div id="noteList">${topics.map(tp=>`<article class="card note" data-search="${esc(tp.title+tp.points.join()+tp.vocab.join())}">
     <h2>${esc(tp.title)} <span class="small muted">S${S.grade}</span></h2>
+    ${typeof jqNoteDiagram==="function"?jqNoteDiagram(s,tp):""}
     <section class="note-sec sec-points"><h3>${t("keyPoints")}</h3>${tp.points.map(p=>`<p tabindex="0">• ${kwBold(p,tp.vocab)}</p>`).join("")}</section>
     <section class="note-sec sec-example"><h3>${t("example")}</h3><p>${esc(tp.example)}</p></section>
     <section class="note-sec sec-mistake"><h3>${t("mistake")}</h3><p>${esc(tp.mistake)}</p></section>
@@ -510,7 +511,7 @@ function viewSettings(){
   <div class="card"><h2>♿ ${t("a11y")}</h2><p>WCAG 2.2 AA 審核摘要：科目色對比全部 ≥4.5:1、主要按鈕 ≥56px、焦點可見、鍵盤可達、跳至內容連結、減少動畫、四闊度實測唔溢出。詳見倉庫 docs/accessibility-audit-v1.2.md。真機螢幕閱讀器未驗，唔聲稱完美。</p></div>
   <div class="card"><h2>備份</h2><p class="small muted">資料只存裝置。匯出剔除 AI Key。</p>
   <div class="row"><button data-go="#/backupqr">📱 ${t("backupQr")}</button><button id="expBtn">${t("export")}</button><label class="btn">${t("import")}<input type="file" id="impFile" accept=".json" hidden></label></div>
-  <p class="small muted">${t("version")} 1.6.0 · ${t("noAds")} · ${t("offline")}</p></div>`;
+  <p class="small muted">${t("version")} 1.7.0 · ${t("noAds")} · ${t("offline")}</p></div>`;
 }
 function viewParent(){
   const doneCount=Object.values(S.done).filter(Boolean).length;
@@ -715,6 +716,12 @@ function render(){
   else if(parts[0]==="aistudy"){ app.innerHTML=viewAiStudy(); bindAiStudy(); }
   else if(parts[0]==="dictpack"){ app.innerHTML=viewDictPack(); bindDictPack(); }
   else if(parts[0]==="strokes"){ app.innerHTML=viewStrokes(); bindStrokes(); }
+  else if(parts[0]==="teachpack"){ app.innerHTML=viewTeachPack(); bindTeachPack(); }
+  else if(parts[0]==="printstrand"){ app.innerHTML=viewPrintStrand(); bindPrintStrand(); }
+  else if(parts[0]==="s3choice"){ app.innerHTML=viewS3Choice(); bindS3Choice(); }
+  else if(parts[0]==="projects2"){ app.innerHTML=viewProjects2(); bindProjects2(); }
+  else if(parts[0]==="coop2"){ app.innerHTML=viewCoop2(); bindCoop2(); }
+  else if(parts[0]==="feedback2"){ app.innerHTML=viewFeedback2(); bindFeedback2(); }
   else { app.innerHTML=viewHome(); bindCommon(); }
   document.title=t("app")+" JuniorQuest HK";
   $$("footer.bottom button").forEach(b=>{const on=b.dataset.nav===parts[0]||(b.dataset.nav==="subjects"&&parts[0]==="subject")||(b.dataset.nav==="me"&&["settings","support","parent"].includes(parts[0]));

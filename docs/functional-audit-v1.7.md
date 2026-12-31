@@ -1,0 +1,11 @@
+# 功能完整性審核 v1.7（2026-12-31）
+- Node 測試 73/73 passed（i18n 199 keys×3）
+- 瀏覽器審核 tests/audit-v17.mjs：33項全PASS、0 FAIL、零page error
+  - 筆記382、資源77、矩陣255格/12不適用/243適用格覆蓋100%、題庫1682
+  - 新路由 teachpack/printstrand/s3choice/projects2/coop2/feedback2/matrix/v16 渲染+溢出0
+  - 矩陣不適用理據+資源欄、逐篇圖解（中文S2 8篇8圖）aria-label、閃卡382張
+  - 互動：課堂包生成、範疇列印包、選科小結、專題剔步加星、雙人合作答題、回饋生成
+  - 舊回歸：home/subjects/games/flashcards/dictpack/strokes/p6s1/aistudy/daily16/mindmap/formulas/worksheet
+- 截圖4張（390/768/1280）目視：圖唔遮字、唔溢出；矩陣首屏講清分母口徑
+- 審核捉到並修復2 bug：v17引用未定義viewNotes致TDZ（配套頁全壞）；矩陣covered誤計不適用格（100.4%→243/243=100%）
+- 密鑰掃描0命中
